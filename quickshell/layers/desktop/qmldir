@@ -1,0 +1,7 @@
+module layers.desktop
+DesktopWidgetsLayer 1.0 DesktopWidgetsLayer.qml
+DesktopWidgetSlot 1.0 DesktopWidgetSlot.qml
+WidgetPickerOverlay 1.0 WidgetPickerOverlay.qml
+WidgetPickerCard 1.0 WidgetPickerCard.qml
+WidgetActionMenuComponent 1.0 components/WidgetActionMenuComponent.qml
+WidgetResizeFrameComponent 1.0 components/WidgetResizeFrameComponent.qml

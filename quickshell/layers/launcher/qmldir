@@ -1,0 +1,5 @@
+module layers.launcher
+LauncherOverlay 1.0 LauncherOverlay.qml
+LauncherSearchBar 1.0 LauncherSearchBar.qml
+LauncherAppGrid 1.0 LauncherAppGrid.qml
+LauncherSearchResults 1.0 LauncherSearchResults.qml

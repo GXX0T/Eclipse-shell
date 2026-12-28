@@ -1,0 +1,32 @@
+module layers
+
+# Dialogs
+ConfirmDialog 1.0 dialogs/ConfirmDialog.qml
+ImageCropDialog 1.0 dialogs/ImageCropDialog.qml
+KeybindEditorDialog 1.0 dialogs/KeybindEditorDialog.qml
+SystemDialogHost 1.0 dialogs/SystemDialogHost.qml
+TextInputDialog 1.0 dialogs/TextInputDialog.qml
+TimePickerDialog 1.0 dialogs/TimePickerDialog.qml
+PasswordDialog 1.0 dialogs/PasswordDialog.qml
+
+# Shell Layers
+EclipseEasterEgg 1.0 shell/EclipseEasterEgg.qml
+NotificationPopups 1.0 shell/NotificationPopups.qml
+PowerMenuOverlay 1.0 shell/PowerMenuOverlay.qml
+PreviewTheme 1.0 shell/PreviewTheme.qml
+SettingsWindow 1.0 shell/SettingsWindow.qml
+TrayMenuPopup 1.0 shell/TrayMenuPopup.qml
+Wallpaper 1.0 shell/Wallpaper.qml
+DesktopContextMenu 1.0 shell/DesktopContextMenu.qml
+FirstRunWizard 1.0 firstrun/FirstRunWizard.qml
+
+# Existing subdirs
+CircleToSearchOverlay 1.0 circle_to_search/CircleToSearchOverlay.qml
+KeyboardOverlay 1.0 keyboard/KeyboardOverlay.qml
+
+# Launcher
+LauncherOverlay 1.0 launcher/LauncherOverlay.qml
+
+# Desktop
+DesktopWidgetsLayer 1.0 desktop/DesktopWidgetsLayer.qml
+WidgetPickerOverlay 1.0 desktop/WidgetPickerOverlay.qml

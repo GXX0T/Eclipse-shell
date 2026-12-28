@@ -1,0 +1,15 @@
+Bar 1.0 Bar.qml
+OsLogo 1.0 OsLogo.qml
+Workspaces 1.0 Workspaces.qml
+WorkspaceButton 1.0 WorkspaceButton.qml
+ClockPill 1.0 ClockPill.qml
+Volume 1.0 Volume.qml
+Bluetooth 1.0 Bluetooth.qml
+Wifi 1.0 Wifi.qml
+Language 1.0 Language.qml
+Tray 1.0 Tray.qml
+ScreenRecordChip 1.0 ScreenRecordChip.qml
+ScreenRecordPill 1.0 ScreenRecordPill.qml
+Battery 1.0 Battery.qml
+NotificationsChip 1.0 NotificationsChip.qml
+PrivacyChip 1.0 PrivacyChip.qml

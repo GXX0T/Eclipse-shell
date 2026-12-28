@@ -1,0 +1,13 @@
+module layers.command_center
+CommandCenter 1.0 CommandCenter.qml
+CommandCenterHeader 1.0 CommandCenterHeader.qml
+CommandCenterFooter 1.0 CommandCenterFooter.qml
+PagedQuickGrid 1.0 PagedQuickGrid.qml
+QuickSettingsGrid 1.0 QuickSettingsGrid.qml
+QuickTileCatalog 1.0 QuickTileCatalog.qml
+QuickTileEditOverlay 1.0 QuickTileEditOverlay.qml
+QuickTileRegistry 1.0 QuickTileRegistry.qml
+QuickTileRow 1.0 QuickTileRow.qml
+ShadeNotifications 1.0 ShadeNotifications.qml
+QuickIconTileComponent 1.0 components/QuickIconTileComponent.qml
+QuickTileComponent 1.0 components/QuickTileComponent.qml

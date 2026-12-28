@@ -1,0 +1,5 @@
+module layers.circle_to_search
+CircleSearchBar 1.0 CircleSearchBar.qml
+SelectionCanvas 1.0 SelectionCanvas.qml
+SearchResultsSheet 1.0 SearchResultsSheet.qml
+CircleToSearchOverlay 1.0 CircleToSearchOverlay.qml

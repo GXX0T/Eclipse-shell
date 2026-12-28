@@ -1,0 +1,15 @@
+module layers.keyboard
+KeyboardLayouts 1.0 KeyboardLayouts.qml
+VariantPopup 1.0 VariantPopup.qml
+EmojiTags 1.0 EmojiTags.qml
+KaomojiLayouts 1.0 KaomojiLayouts.qml
+TextPredictionEngine 1.0 TextPredictionEngine.qml
+EmojiSearch 1.0 EmojiSearch.qml
+EmojiPicker 1.0 EmojiPicker.qml
+VirtualKeyboard 1.0 VirtualKeyboard.qml
+KeyboardOverlay 1.0 KeyboardOverlay.qml
+KeyboardBackend 1.0 KeyboardBackend.qml
+QboardLettersLayer 1.0 QboardLettersLayer.qml
+DesktopKeyboardLayer 1.0 DesktopKeyboardLayer.qml
+QboardSymbolsLayer 1.0 QboardSymbolsLayer.qml
+QboardNumpadLayer 1.0 QboardNumpadLayer.qml

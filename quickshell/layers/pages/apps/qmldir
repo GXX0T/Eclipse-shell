@@ -1,0 +1,11 @@
+module layers.pages.apps
+AllAppsView 1.0 AllAppsView.qml
+AppInfoView 1.0 AppInfoView.qml
+AppNotificationsView 1.0 AppNotificationView.qml
+AppPermissionsView 1.0 AppPermissionsView.qml
+AppPermissionDetailView 1.0 AppPermissionDetailView.qml
+AppStorageView 1.0 AppStorageView.qml
+SpecialAppAccessView 1.0 SpecialAppAccsessView.qml
+SpecialAccessAppsView 1.0 SpecialAccessAppsView.qml
+DefaultAppsView 1.0 DefaultAppsView.qml
+DefaultAppPickerView 1.0 DefaultAppPickerView.qml

@@ -1,0 +1,4 @@
+module layers.pages.sound
+OutputDeviceView 1.0 OutputDeviceView.qml
+NotificationSoundView 1.0 NotificationSoundView.qml
+MediaAudioView 1.0 MediaAudioView.qml

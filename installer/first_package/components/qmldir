@@ -1,0 +1,16 @@
+M3CircularProgressIndicator 1.0 M3CircularProgressIndicator.qml
+M3GlobalLoading 1.0 M3GlobalLoading.qml
+M3PillButton 1.0 M3PillButton.qml
+M3RadioButton 1.0 M3RadioButton.qml
+M3SegmentedItem 1.0 M3SegmentedItem.qml
+M3SegmentedList 1.0 M3SegmentedList.qml
+M3SegmentedProgress 1.0 M3SegmentedProgress.qml
+M3Shape 1.0 M3Shape.qml
+M3ShapeMorph 1.0 M3ShapeMorph.qml
+singleton M3Shapes 1.0 M3Shapes.qml
+M3SubPageHeader 1.0 M3SubPageHeader.qml
+M3Switch 1.0 M3Switch.qml
+M3TextField 1.0 M3TextField.qml
+Ripple 1.0 Ripple.qml
+M3Checkbox 1.0 M3Checkbox.qml
+GroupedCheckList 1.0 GroupedCheckList.qml

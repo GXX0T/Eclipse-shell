@@ -1,0 +1,4 @@
+module layers.pages.modes
+DndModeView 1.0 DndModeView.qml
+GameModeView 1.0 GameModeView.qml
+RegisteredGamesView 1.0 RegisteredGamesView.qml

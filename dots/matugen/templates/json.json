@@ -1,0 +1,19 @@
+{
+  "mode": "{{ mode }}",
+  "colors": {
+    "dark": {
+      "primary": "{{ colors.primary.dark.hex }}",
+      "on_primary": "{{ colors.on_primary.dark.hex }}",
+      "surface": "{{ colors.surface.dark.hex }}",
+      "on_surface": "{{ colors.on_surface.dark.hex }}",
+      "secondary_container": "{{ colors.secondary_container.dark.hex }}"
+    },
+    "light": {
+      "primary": "{{ colors.primary.light.hex }}",
+      "on_primary": "{{ colors.on_primary.light.hex }}",
+      "surface": "{{ colors.surface.light.hex }}",
+      "on_surface": "{{ colors.on_surface.light.hex }}",
+      "secondary_container": "{{ colors.secondary_container.light.hex }}"
+    }
+  }
+}

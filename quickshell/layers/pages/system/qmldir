@@ -1,0 +1,14 @@
+module layers.pages.system
+DateTimeView 1.0 DateTimeView.qml
+TimeFormatView 1.0 TimeFormatView.qml
+LanguageRegionView 1.0 LanguageRegionView.qml
+AddLanguageView 1.0 AddLanguageView.qml
+SoftwareUpdatesView 1.0 SoftwareUpdatesView.qml
+SystemUpdateView 1.0 SystemUpdateView.qml
+EclipseUpdateView 1.0 EclipseUpdateView.qml
+InstallingUpdateView 1.0 InstallingUpdateView.qml
+KeyboardView 1.0 KeyboardView.qml
+CircleToSearchView 1.0 CircleToSearchView.qml
+KeybindsView 1.0 KeybindsView.qml
+DeveloperOptionsView 1.0 DeveloperOptionsView.qml
+BugReportView 1.0 BugReportView.qml

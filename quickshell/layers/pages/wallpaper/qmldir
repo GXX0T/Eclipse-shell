@@ -1,0 +1,3 @@
+module layers.pages.wallpaper
+ContrastView 1.0 ContrastView.qml
+ColorsView 1.0 ColorsView.qml

@@ -1,0 +1,3 @@
+module layers.pages.wellbeing
+AppActivityView 1.0 AppActivityView.qml
+DonutChartComponent 1.0 components/DonutChartComponent.qml

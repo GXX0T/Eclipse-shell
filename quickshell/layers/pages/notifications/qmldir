@@ -1,0 +1,4 @@
+module layers.pages.notifications
+NotificationHistoryView 1.0 NotificationHistoryView.qml
+LockScreenNotificationsView 1.0 LockScreenNotificationsView.qml
+SelectionTileComponent 1.0 components/SelectionTileComponent.qml

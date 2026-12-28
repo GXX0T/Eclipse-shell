@@ -1,0 +1,4 @@
+module layers.dialogs.components
+ClockDialComponent 1.0 ClockDialComponent.qml
+TimePickerComponent 1.0 TimePickerComponent.qml
+VerticalButtonGroupComponent 1.0 VerticalButtonGroupComponent.qml

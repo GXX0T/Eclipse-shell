@@ -1,0 +1,8 @@
+module layers.pages.display
+LockScreenDisplayView 1.0 LockScreenDisplayView.qml
+NightLightView 1.0 NightLightView.qml
+ScreenTimeoutView 1.0 ScreenTimeoutView.qml
+MonitorArrangementView 1.0 MonitorArrangementView.qml
+DarkThemeView 1.0 DarkThemeView.qml
+AlwaysOnDisplayView 1.0 AlwaysOnDisplayView.qml
+DisplaySizeView 1.0 DisplaySizeView.qml

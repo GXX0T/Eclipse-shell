@@ -1,0 +1,5 @@
+LockScreen 1.0 LockScreen.qml
+LKClockHeader 1.0 LKClockHeader.qml
+LKNotifications 1.0 LKNotifications.qml
+LKAuthStage 1.0 LKAuthStage.qml
+LKKeyboard 1.0 LKKeyboard.qml

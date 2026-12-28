@@ -1,0 +1,139 @@
+# Eclipse Shell - Detached Material 3 Expressive Pills (Matugen-Safe)
+add_newline = true
+continuation_prompt = "[\u25B8\u25B9 ](dimmed white)"
+
+format = """
+[\uE0B6](surface_high)${custom.eclipse}[\uE0B4](surface_high) \
+[\uE0B6](primary)$directory[\uE0B4](primary)\
+$git_branch\
+$git_status\
+$fill\
+$cmd_duration\
+$time\
+$line_break\
+$sudo\
+$jobs\
+$character"""
+
+right_format = """
+$python\
+$lua\
+$c\
+$rust\
+$nodejs\
+$golang\
+$docker_context"""
+
+palette = "eclipse_m3"
+
+[palettes.eclipse_m3]
+primary = "{{colors.primary.default.hex}}"
+on_primary = "{{colors.on_primary.default.hex}}"
+secondary_container = "{{colors.secondary_container.default.hex}}"
+on_secondary = "{{colors.on_secondary_container.default.hex}}"
+tertiary = "{{colors.tertiary.default.hex}}"
+surface_high = "{{colors.surface_container_high.default.hex}}"
+surface_low = "{{colors.surface_container_low.default.hex}}"
+on_surface = "{{colors.on_surface.default.hex}}"
+error = "{{colors.error.default.hex}}"
+warning = "{{colors.inverse_primary.default.hex}}"
+
+[custom.eclipse]
+when = "true"
+symbol = "\uF186"
+style = "bg:surface_high fg:primary bold"
+format = "[ $symbol eclipse ]($style)"
+
+[directory]
+style = "bg:primary fg:on_primary bold"
+format = "[ \uF07C $path ]($style)"
+truncation_length = 2
+truncation_symbol = "\u2026/"
+home_symbol = "~"
+
+[git_branch]
+symbol = "\uE0A0"
+style = "bg:secondary_container fg:on_secondary bold"
+format = " [\uE0B6](secondary_container)[ $symbol $branch ]($style)"
+truncation_length = 14
+truncation_symbol = "\u2026"
+
+[git_status]
+style = "bg:secondary_container fg:warning bold"
+format = "([$all_status$ahead_behind ]($style))[\uE0B4](secondary_container)"
+conflicted = "\u2716"
+ahead = "\u2191${count}"
+behind = "\u2193${count}"
+diverged = "\u21C5"
+untracked = "?"
+stashed = "*"
+modified = "!"
+staged = "+${count}"
+renamed = "\u2192"
+deleted = "\u2212"
+
+[fill]
+symbol = " "
+
+[cmd_duration]
+min_time = 500
+style = "bg:surface_low fg:tertiary italic"
+format = "[\uE0B6](surface_low)[ \u25F7 $duration ]($style)[\uE0B4](surface_low) "
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "bg:surface_low fg:on_surface"
+format = "[\uE0B6](surface_low)[ \uF017 $time ]($style)[\uE0B4](surface_low)"
+
+[sudo]
+disabled = false
+symbol = "\u26A1"
+style = "bold error"
+format = "[$symbol ]($style)"
+
+[jobs]
+symbol = "\u25B6"
+style = "bold primary"
+format = "[$symbol$number ]($style)"
+
+[character]
+format = "$symbol "
+success_symbol = "[\u25C9](bold tertiary)"
+error_symbol = "[\u25CE](bold error)"
+vimcmd_symbol = "[\u25C8](bold primary)"
+
+[python]
+symbol = "\uE73C"
+style = "bg:surface_low fg:warning italic"
+format = " [\uE0B6](surface_low)[ $symbol $version ]($style)[\uE0B4](surface_low)"
+
+[lua]
+symbol = "\uE620"
+style = "bg:surface_low fg:primary italic"
+format = " [\uE0B6](surface_low)[ $symbol $version ]($style)[\uE0B4](surface_low)"
+
+[c]
+symbol = "\uE61D"
+style = "bg:surface_low fg:on_secondary italic"
+format = " [\uE0B6](surface_low)[ $symbol $version ]($style)[\uE0B4](surface_low)"
+
+[rust]
+symbol = "\uE7A8"
+style = "bg:surface_low fg:error italic"
+format = " [\uE0B6](surface_low)[ $symbol $version ]($style)[\uE0B4](surface_low)"
+
+[nodejs]
+symbol = "\uE718"
+style = "bg:surface_low fg:tertiary italic"
+format = " [\uE0B6](surface_low)[ $symbol $version ]($style)[\uE0B4](surface_low)"
+
+[golang]
+symbol = "\uE627"
+style = "bg:surface_low fg:primary italic"
+format = " [\uE0B6](surface_low)[ $symbol $version ]($style)[\uE0B4](surface_low)"
+
+[docker_context]
+symbol = "\uF308"
+style = "bg:surface_low fg:primary italic"
+format = " [\uE0B6](surface_low)[ $symbol $context ]($style)[\uE0B4](surface_low)"

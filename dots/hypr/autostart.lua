@@ -1,0 +1,6 @@
+hl.on("hyprland.start", function ()
+    hl.exec_cmd("qs")
+    hl.exec_cmd("sh -c 'command -v spicetify >/dev/null 2>&1 && spicetify watch -s'")
+    hl.exec_cmd("sh -c 'command -v vesktop >/dev/null 2>&1 && vesktop'")
+    hl.exec_cmd("sh -c 'command -v firefox >/dev/null 2>&1 && firefox'")
+end)

@@ -1,0 +1,25 @@
+[Colors:Button]
+BackgroundAlternate={{ colors.surface_variant.default.hex }}
+BackgroundNormal={{ colors.surface.default.hex }}
+DecorationFocus={{ colors.primary.default.hex }}
+ForegroundActive={{ colors.primary.default.hex }}
+ForegroundNormal={{ colors.on_surface.default.hex }}
+
+[Colors:Selection]
+BackgroundAlternate={{ colors.primary_container.default.hex }}
+BackgroundNormal={{ colors.primary.default.hex }}
+ForegroundNormal={{ colors.on_primary.default.hex }}
+
+[Colors:View]
+BackgroundAlternate={{ colors.surface_variant.default.hex }}
+BackgroundNormal={{ colors.background.default.hex }}
+ForegroundNormal={{ colors.on_surface.default.hex }}
+
+[Colors:Window]
+BackgroundAlternate={{ colors.surface_variant.default.hex }}
+BackgroundNormal={{ colors.background.default.hex }}
+ForegroundNormal={{ colors.on_surface.default.hex }}
+
+[General]
+ColorScheme=Matugen
+Name=Matugen

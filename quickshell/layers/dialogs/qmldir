@@ -1,0 +1,10 @@
+module layers.dialogs
+ImageCropDialog 1.0 ImageCropDialog.qml
+KeybindEditorDialog 1.0 KeybindEditorDialog.qml
+SystemDialogHost 1.0 SystemDialogHost.qml
+TextInputDialog 1.0 TextInputDialog.qml
+TimePickerDialog 1.0 TimePickerDialog.qml
+ClockDialComponent 1.0 components/ClockDialComponent.qml
+TimePickerComponent 1.0 components/TimePickerComponent.qml
+VerticalButtonGroupComponent 1.0 components/VerticalButtonGroupComponent.qml
+ConfirmDialog 1.0 ConfirmDialog.qml

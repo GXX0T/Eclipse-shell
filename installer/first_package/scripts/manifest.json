@@ -1,0 +1,51 @@
+{
+  "languages": [
+    { "code": "en", "locale": "en_US.UTF-8", "kbLayout": "us", "label": "English (US)", "locked": true },
+    { "code": "ru", "locale": "ru_RU.UTF-8", "kbLayout": "ru", "label": "Русский (Russian)", "locked": false },
+    { "code": "de", "locale": "de_DE.UTF-8", "kbLayout": "de", "label": "Deutsch (German)", "locked": false },
+    { "code": "es", "locale": "es_ES.UTF-8", "kbLayout": "es", "label": "Español (Spanish)", "locked": false },
+    { "code": "ja", "locale": "ja_JP.UTF-8", "kbLayout": "jp", "label": "日本語 (Japanese)", "locked": false }
+  ],
+  "packages": [
+    { "id": "hyprland", "pkg": "hyprland", "name": "Hyprland", "desc": "Wayland compositor", "required": true, "source": "pacman" },
+    { "id": "quickshell", "pkg": "quickshell", "name": "Quickshell", "desc": "Qt 6 / QML shell runtime", "required": true, "source": "pacman" },
+    { "id": "matugen", "pkg": "matugen-bin", "name": "Matugen", "desc": "Material You dynamic color generator", "required": true, "source": "aur" },
+    { "id": "kitty", "pkg": "kitty", "name": "Kitty", "desc": "GPU-accelerated terminal emulator", "required": true, "source": "pacman" },
+    { "id": "fish", "pkg": "fish", "name": "Fish Shell", "desc": "Friendly interactive shell", "required": true, "source": "pacman" },
+    { "id": "hyprshot", "pkg": "hyprshot", "name": "Hyprshot", "desc": "Hyprland native screenshot utility", "required": true, "source": "aur" },
+    { "id": "gpu-screen-recorder", "pkg": "gpu-screen-recorder", "name": "GPU Screen Recorder", "desc": "Hardware-accelerated screen recording", "required": true, "source": "aur" },
+    { "id": "wl-clipboard", "pkg": "wl-clipboard", "name": "wl-clipboard", "desc": "Wayland clipboard integration", "required": true, "source": "pacman" },
+    { "id": "pipewire-pulse", "pkg": "pipewire-pulse", "name": "PipeWire Audio", "desc": "Audio server & volume control", "required": true, "source": "pacman" },
+    { "id": "networkmanager", "pkg": "networkmanager", "name": "NetworkManager", "desc": "Wi-Fi & network backend", "required": true, "source": "pacman" },
+    { "id": "ttf-jetbrains-mono-nerd", "pkg": "ttf-jetbrains-mono-nerd", "name": "JetBrainsMono Nerd Font", "desc": "Monospace & glyph icon font", "required": true, "source": "pacman" },
+    { "id": "starship", "pkg": "starship", "name": "Starship", "desc": "Cross-shell prompt", "required": false, "source": "pacman" },
+    { "id": "fastfetch", "pkg": "fastfetch", "name": "Fastfetch", "desc": "System info fetch tool", "required": false, "source": "pacman" },
+    { "id": "bluez", "pkg": "bluez-utils", "name": "BlueZ Utilities", "desc": "Bluetooth management stack", "required": false, "source": "pacman" }
+  ],
+  "apps": [
+    { "id": "firefox", "pkg": "firefox", "name": "Firefox", "desc": "Web browser with Matugen CSS theme support", "required": true, "defaultSelected": true, "source": "pacman" },
+    { "id": "dolphin", "pkg": "dolphin", "name": "Dolphin", "desc": "KDE file manager", "required": true, "defaultSelected": true, "source": "pacman" },
+    { "id": "spotify", "pkg": "spotify spicetify-cli", "name": "Spotify (+ Spicetify)", "desc": "Music streaming with dynamic Matugen theming", "required": false, "defaultSelected": true, "source": "aur" },
+    { "id": "vesktop", "pkg": "vesktop-bin", "name": "Vesktop", "desc": "Custom Discord client with Wayland & theme support", "required": false, "defaultSelected": true, "source": "aur" },
+    { "id": "vscode", "pkg": "visual-studio-code-bin", "name": "VS Code", "desc": "Code editor with Matugen color theme", "required": false, "defaultSelected": false, "source": "aur" },
+    { "id": "steam", "pkg": "steam millennium", "name": "Steam (+ Millennium)", "desc": "Gaming client with custom Millennium CSS theming", "required": false, "defaultSelected": false, "source": "aur" }
+  ],
+  "dotfiles": [
+    { "id": "kitty", "name": "Kitty Terminal", "repoRel": "dots/kitty", "target": "~/.config/kitty", "defaultSelected": true },
+    { "id": "fish", "name": "Fish Shell", "repoRel": "dots/fish", "target": "~/.config/fish", "defaultSelected": true },
+    { "id": "matugen", "name": "Matugen Templates", "repoRel": "dots/matugen", "target": "~/.config/matugen", "defaultSelected": true },
+    { "id": "fastfetch", "name": "Fastfetch & Eclipse Logo", "repoRel": "dots/fastfetch", "target": "~/.config/fastfetch", "defaultSelected": true },
+    { "id": "starship", "name": "Starship Prompt", "repoRel": "dots/starship/starship.toml", "target": "~/.config/starship.toml", "defaultSelected": true }
+  ],
+  "hyprModules": [
+    { "id": "hyprland", "name": "Main Entrypoint", "desc": "Loads all Lua modules & keeps custom rules at bottom", "required": true, "defaultSelected": true },
+    { "id": "monitors", "name": "Monitors & Scaling", "desc": "Preserves your display layout & scaling", "required": false, "defaultSelected": true },
+    { "id": "env", "name": "Environment Variables", "desc": "Wayland, cursor & GPU variables", "required": false, "defaultSelected": true },
+    { "id": "autostart", "name": "Autostart Services", "desc": "Launches Quickshell & session daemons", "required": false, "defaultSelected": true },
+    { "id": "input", "name": "Input & Touchpad", "desc": "Keyboard layouts, sensitivity & gestures", "required": false, "defaultSelected": true },
+    { "id": "rules", "name": "Window & Layer Rules", "desc": "Floating dialogs, blur & opacity rules", "required": false, "defaultSelected": true },
+    { "id": "look", "name": "Appearance & Decorations", "desc": "Gaps, borders, blur & Matugen colors", "required": true, "defaultSelected": true },
+    { "id": "animations", "name": "Material Expressive Curves", "desc": "Bezier curves & window transitions", "required": true, "defaultSelected": true },
+    { "id": "keybinds", "name": "Eclipse Keybinds", "desc": "Launcher, Hyprshot, wallpaper & shell shortcuts", "required": true, "defaultSelected": true }
+  ]
+}

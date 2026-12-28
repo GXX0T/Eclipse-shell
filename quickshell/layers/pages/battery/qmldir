@@ -1,0 +1,2 @@
+module layers.pages.battery
+BatterySaverView 1.0 BatterySaverView.qml

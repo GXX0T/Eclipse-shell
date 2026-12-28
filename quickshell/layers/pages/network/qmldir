@@ -1,0 +1,9 @@
+module layers.pages.network
+InternetView 1.0 InternetView.qml
+WifiPasswordView 1.0 WifiPasswordView.qml
+SavedNetworksView 1.0 SavedNetworksView.qml
+NetworkDetailView 1.0 NetworkDetailView.qml
+HotspotView 1.0 HotspotView.qml
+WifiHotspotView 1.0 WifiHotspotView.qml
+HotspotSecurityView 1.0 HotspotSecurityView.qml
+HotspotBandView 1.0 HotspotBandView.qml

@@ -1,0 +1,10 @@
+module layers.firstrun
+
+FirstRunWizard 1.0 FirstRunWizard.qml
+FirstRunWelcomeView 1.0 FirstRunWelcomeView.qml
+FirstRunLanguageView 1.0 FirstRunLanguageView.qml
+FirstRunWifiView 1.0 FirstRunWifiView.qml
+FirstRunWallpaperView 1.0 FirstRunWallpaperView.qml
+FirstRunDisplayView 1.0 FirstRunDisplayView.qml
+FirstRunModesView 1.0 FirstRunModesView.qml
+FirstRunDoneView 1.0 FirstRunDoneView.qml

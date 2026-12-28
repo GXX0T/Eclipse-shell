@@ -1,0 +1,5 @@
+singleton Animations 1.0 Animations.qml
+singleton Properties 1.0 Properties.qml
+singleton Config 1.0 Config.qml
+singleton EclipseManifest 1.0 EclipseManifest.qml
+

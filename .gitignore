@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.bak
+*.save
+*.save.*
+quickshell/eclipse_installer/
+quickshell/*.json
+quickshell/**/*.json
+quickshell/*.md
+quickshell/**/*.md
+quickshell/*.log
+quickshell/cache/
+dots/fish/fish_variables
