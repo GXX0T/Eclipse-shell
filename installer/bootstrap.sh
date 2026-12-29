@@ -135,25 +135,20 @@ if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
 fi
 ok "Active Hyprland session detected ($HYPRLAND_INSTANCE_SIGNATURE)"
 
-# 3. Fetch / Update Repository (Supports Private Token, SSH, or Public HTTPS)
+# 3. Fetch / Update Repository over HTTPS
 step "Fetching Eclipse Shell repository ($REPO_OWNER/$REPO_NAME)..."
 
-if [[ -n "${GITHUB_TOKEN:-}" ]]; then
-    CLONE_URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${REPO_OWNER}/${REPO_NAME}.git"
-elif ssh -T git@github.com 2>&1 | grep -q "successfully authenticated"; then
-    CLONE_URL="git@github.com:${REPO_OWNER}/${REPO_NAME}.git"
-else
-    CLONE_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}.git"
-fi
+REPO_HTTPS="https://github.com/${REPO_OWNER}/${REPO_NAME}.git"
+GIT_HTTPS_CONFIG=( -c 'url.https://github.com/.insteadOf=git@github.com:' )
 
 if [[ -d "$CACHE_DIR/.git" ]]; then
-    git -C "$CACHE_DIR" remote set-url origin "$CLONE_URL"
-    git -C "$CACHE_DIR" fetch origin "$REPO_BRANCH" --depth=1 >>"$LOG_FILE" 2>&1
+    GIT_TERMINAL_PROMPT=0 git "${GIT_HTTPS_CONFIG[@]}" -C "$CACHE_DIR" remote set-url origin "$REPO_HTTPS"
+    GIT_TERMINAL_PROMPT=0 git "${GIT_HTTPS_CONFIG[@]}" -C "$CACHE_DIR" fetch origin "$REPO_BRANCH" --depth=1 >>"$LOG_FILE" 2>&1
     git -C "$CACHE_DIR" reset --hard "origin/$REPO_BRANCH" >>"$LOG_FILE" 2>&1
     ok "Updated cached repository at $CACHE_DIR"
 else
     rm -rf "$CACHE_DIR"
-    git clone --depth=1 --branch "$REPO_BRANCH" "$CLONE_URL" "$CACHE_DIR" >>"$LOG_FILE" 2>&1
+    GIT_TERMINAL_PROMPT=0 git "${GIT_HTTPS_CONFIG[@]}" clone --depth=1 --branch "$REPO_BRANCH" "$REPO_HTTPS" "$CACHE_DIR" >>"$LOG_FILE" 2>&1
     ok "Cloned repository to $CACHE_DIR"
 fi
 

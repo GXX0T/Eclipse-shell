@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 REPO_URL = "https://github.com/GXX0T/Eclipse-shell.git"
+GIT_HTTPS_CONFIG = ["-c", "url.https://github.com/.insteadOf=git@github.com:"]
 CACHE_REPO = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "eclipse-shell"
 STATE_FILE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "eclipse_installer/state.json"
 BACKUP_ROOT = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "eclipse-installer/backups"
@@ -86,13 +87,14 @@ def parse_eclipse_manifest(qml_path: Path) -> Dict[str, Any]:
 
 def ensure_repo_synced() -> Path:
     CACHE_REPO.parent.mkdir(parents=True, exist_ok=True)
+    git_env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     if (CACHE_REPO / ".git").is_dir():
-        subprocess.run(["git", "-C", str(CACHE_REPO), "fetch", "origin", "main"], check=True, capture_output=True)
+        subprocess.run(["git", *GIT_HTTPS_CONFIG, "-C", str(CACHE_REPO), "fetch", "origin", "main"], check=True, capture_output=True, env=git_env)
         subprocess.run(["git", "-C", str(CACHE_REPO), "reset", "--hard", "origin/main"], check=True, capture_output=True)
     else:
         if CACHE_REPO.exists():
             shutil.rmtree(CACHE_REPO)
-        subprocess.run(["git", "clone", "--depth=20", REPO_URL, str(CACHE_REPO)], check=True, capture_output=True)
+        subprocess.run(["git", *GIT_HTTPS_CONFIG, "clone", "--depth=20", REPO_URL, str(CACHE_REPO)], check=True, capture_output=True, env=git_env)
     return CACHE_REPO
 
 def cmd_check() -> None:
