@@ -263,6 +263,17 @@ Singleton {
     }
 
     Timer {
+        id: startupUpdateCheckTimer
+        interval: 12000
+        running: true
+        repeat: false
+        onTriggered: {
+            root.checkEclipseUpdates();
+            root.checkSystemUpdates(false);
+        }
+    }
+
+    Timer {
         id: minHoldTimer
         interval: 2400
         repeat: false
@@ -652,5 +663,4 @@ Singleton {
             root.finishCheckIfReady();
         }
     }
-    Component.onCompleted: checkSystemUpdates(false)
 }

@@ -137,6 +137,10 @@ def install_packages(manifest: Dict[str, Any], selected_pkg_ids: List[str], sele
                 skipped_apps.append(pkg)
                 emit("progress", step="packages", progress=round(pct, 2), message=f"Skipped {pkg} (stalled or unavailable)")
 
+def enable_services() -> None:
+    for svc in ("NetworkManager.service", "bluetooth.service", "power-profiles-daemon.service"):
+        subprocess.run(["sudo", "systemctl", "enable", "--now", svc], capture_output=True)
+
 def deploy_quickshell() -> None:
     src_qs = REPO_DIR / "quickshell"
     dst_qs = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "quickshell"
@@ -303,6 +307,7 @@ def run_install(selection: Dict[str, Any], skip_packages: bool = False) -> None:
             selected_pkg_ids=selection.get("packages", []),
             selected_app_ids=selection.get("apps", []),
         )
+        enable_services()
 
     deploy_quickshell()
     deploy_dotfiles(manifest=manifest, selected_dotfile_ids=selection.get("dotfiles", []))

@@ -8,6 +8,8 @@
   ],
   "packages": [
     { "id": "hyprland", "pkg": "hyprland", "name": "Hyprland", "desc": "Wayland compositor", "required": true, "source": "pacman" },
+    { "id": "power_display", "pkg": "hyprsunset brightnessctl power-profiles-daemon", "name": "Brightness, Night Light & Power Profiles", "desc": "Backlight & gamma dimming, hyprsunset color temperature, and power profiles", "required": true, "source": "pacman" },
+    { "id": "portals", "pkg": "xdg-desktop-portal-hyprland xdg-desktop-portal-gtk zenity", "name": "Desktop Portals & Dialogs", "desc": "Native file pickers and screen sharing", "required": true, "source": "pacman" },
     { "id": "quickshell", "pkg": "quickshell", "name": "Quickshell", "desc": "Qt 6 / QML shell runtime", "required": true, "source": "pacman" },
     { "id": "matugen", "pkg": "matugen-bin", "name": "Matugen", "desc": "Material You dynamic color generator", "required": true, "source": "aur" },
     { "id": "kitty", "pkg": "kitty", "name": "Kitty", "desc": "GPU-accelerated terminal emulator", "required": true, "source": "pacman" },

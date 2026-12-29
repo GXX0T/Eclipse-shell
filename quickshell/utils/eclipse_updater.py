@@ -165,17 +165,10 @@ def send_notification(title: str, body: str, urgency: str = "normal") -> None:
     """Sends a desktop notification via notify-send if available."""
     if not shutil.which("notify-send"):
         return
-    icon_path = CFG_HOME / "quickshell/icons/logo.svg"
-    cmd = [
-        "notify-send",
-        "-a", "Eclipse Shell",
-        "-u", urgency,
-        title,
-        body,
-    ]
-    if icon_path.is_file():
-        cmd[1:1] = ["-i", str(icon_path)]
-    subprocess.run(cmd, capture_output=True)
+    subprocess.run(
+        ["notify-send", "-a", "Eclipse Shell", "-u", urgency, title, body],
+        capture_output=True,
+    )
 
 def create_pre_update_backup(target_version: str) -> Dict[str, Any]:
     """Creates a full .tar.gz + .json snapshot compatible with backup_manager.py."""

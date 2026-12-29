@@ -1,6 +1,7 @@
 // layers/pages/account/Page.qml
 
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Effects
 import QtQuick.Shapes
@@ -57,31 +58,15 @@ Column {
         }
     }
 
-    // Open the crop dialog for the selected file.
-
-    Process {
-        id: pickAvatarProc
-        command: [
-            "sh", "-c",
-            "FILE=''; " +
-            "if command -v zenity >/dev/null 2>&1; then " +
-            "  FILE=$(zenity --file-selection --modal --title='Choose Profile Picture' --file-filter='Images | *.png *.jpg *.jpeg *.webp'); " +
-            "elif command -v kdialog >/dev/null 2>&1; then " +
-            "  FILE=$(kdialog --title 'Choose Profile Picture' --getopenfilename \"$HOME\" 'Image files (*.png *.jpg *.jpeg *.webp)'); " +
-            "elif command -v yad >/dev/null 2>&1; then " +
-            "  FILE=$(yad --file --modal --title='Choose Profile Picture'); " +
-            "fi; " +
-            "if [ -n \"$FILE\" ] && [ -f \"$FILE\" ]; then " +
-            "  echo \"$FILE\"; " +
-            "fi"
-        ]
-
-        stdout: SplitParser {
-            onRead: (line) => {
-                const picked = line.trim();
-                if (picked.length > 0) {
-                    pageRoot.openCropPopup(picked);
-                }
+    FileDialog {
+        id: avatarFileDialog
+        title: "Choose Profile Picture"
+        nameFilters: ["Image files (*.png *.jpg *.jpeg *.webp)"]
+        onAccepted: {
+            const raw = selectedFile.toString();
+            const cleanPath = raw.startsWith("file://") ? decodeURIComponent(raw.slice(7)) : raw;
+            if (cleanPath.length > 0) {
+                pageRoot.openCropPopup(cleanPath);
             }
         }
     }
@@ -236,7 +221,7 @@ Column {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: pickAvatarProc.running = true
+                    onClicked: avatarFileDialog.open()
                 }
             }
         }
@@ -288,7 +273,7 @@ Column {
                 subtitle: "Sets ~/.face for lockscreen, greeter, and shell"
                 iconSource: Qt.resolvedUrl(Quickshell.shellDir + "/icons/" + ("photo_camera_fill_24dp.svg"))
                 iconFallback: "\udb80\udd00"
-                onClicked: pickAvatarProc.running = true
+                onClicked: avatarFileDialog.open()
             }
 
             M3SegmentedItem {

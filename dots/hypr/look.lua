@@ -16,7 +16,7 @@
         },
 
         decoration = {
-            rounding       = 30,
+            rounding       = 34,
             rounding_power = 2,
 
             active_opacity   = 1.0,
