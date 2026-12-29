@@ -12,3 +12,6 @@ quickshell/**/*.md
 quickshell/*.log
 quickshell/cache/
 dots/fish/fish_variables
+
+!quickshell/templates/
+!quickshell/templates/colors_template.json
