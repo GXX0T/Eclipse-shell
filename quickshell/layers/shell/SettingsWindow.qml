@@ -43,15 +43,23 @@ FloatingWindow {
     readonly property string facePath: (Quickshell.env("HOME") || "") + "/.face"
     property bool hasFaceFile: false
 
-    FileView {
-        id: faceProbe
-        path: root.facePath
-        watchChanges: true
-        onLoaded: root.hasFaceFile = true
-        onLoadFailed: root.hasFaceFile = false
+    function checkFaceFile() {
+        faceCheckProc.running = true;
+    }
+
+    onAvatarRevisionChanged: checkFaceFile()
+    Component.onCompleted: checkFaceFile()
+
+    Process {
+        id: faceCheckProc
+        command: ["test", "-s", root.facePath]
+        onExited: (code) => {
+            root.hasFaceFile = code === 0;
+        }
     }
 
     property var _cropCallback: null
+    property var _imagePickerCallback: null
     property var _timePickerCallback: null
     property var _textInputCallback: null
     property var _passwordInputCallback: null
@@ -83,6 +91,11 @@ FloatingWindow {
         globalCropDialog.outputSize = opts.outputSize || Qt.size(512, 512);
         root._cropCallback = opts.onApplied || null;
         globalCropDialog.openWithFile(opts.sourcePath);
+    }
+
+    function openImagePicker(opts) {
+        root._imagePickerCallback = opts.onSelected || null;
+        globalImagePicker.openPicker(opts.title || "Choose image", opts.startFolder || "");
     }
 
     function openTimePicker(opts) {
@@ -226,6 +239,7 @@ FloatingWindow {
         if (visible) {
             sysInfoProc.lines = [];
             sysInfoProc.running = true;
+            checkFaceFile();
             if (Properties.settingsTargetPage.length > 0) {
                 root.applyPendingRoute();
             } else {
@@ -844,6 +858,20 @@ FloatingWindow {
                     root._cropCallback = null;
                 }
             }
+        }
+        // Shared image picker dialog.
+
+        Dialogs.ImagePickerDialog {
+            id: globalImagePicker
+            z: 55
+            onFileSelected: (path) => {
+                if (root._imagePickerCallback) {
+                    const cb = root._imagePickerCallback;
+                    root._imagePickerCallback = null;
+                    cb(path);
+                }
+            }
+            onCancelled: root._imagePickerCallback = null
         }
         // Shared time picker dialog.
 

@@ -275,7 +275,6 @@ Rectangle {
         readonly property int qIdx: srcStr.indexOf("?")
         readonly property string basePath: qIdx >= 0 ? srcStr.substring(0, qIdx) : srcStr
         readonly property bool isPhoto: basePath.length > 0 && !basePath.endsWith(".svg")
-        readonly property bool isMissingFace: basePath.endsWith("/.face") && photoImg.status !== Image.Ready
         readonly property bool showPhoto: isPhoto && photoImg.status === Image.Ready
 
         color: {
@@ -301,44 +300,41 @@ Rectangle {
             smooth: true
             mipmap: true
             cache: false
-            source: iconBadge.isPhoto && !iconBadge.isMissingFace ? itemRoot.iconSource : ""
+            fillMode: Image.PreserveAspectCrop
+            sourceSize: Qt.size(128, 128)
+            source: iconBadge.isPhoto ? itemRoot.iconSource : ""
+            onStatusChanged: if (status === Image.Ready) avatarCanvas.requestPaint()
         }
 
-        Shape {
-            id: photoShape
-            anchors.fill: parent
+        Canvas {
+            id: avatarCanvas
+            width: iconBadge.width * 2
+            height: iconBadge.height * 2
+            anchors.centerIn: parent
+            scale: 0.5
             visible: iconBadge.showPhoto
-            preferredRendererType: Shape.CurveRenderer
+            antialiasing: true
+            smooth: true
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                if (photoImg.status !== Image.Ready || width <= 0 || height <= 0) return;
+                const ctx = getContext("2d");
+                ctx.reset();
+                ctx.imageSmoothingEnabled = true;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(width / 2, height / 2, Math.min(width, height) / 2, 0, Math.PI * 2);
+                ctx.closePath();
+                ctx.clip();
 
-            ShapePath {
-                readonly property real imgW: photoImg.implicitWidth
-                readonly property real imgH: photoImg.implicitHeight
-                readonly property real s: (imgW > 0 && imgH > 0)
-                ? Math.max(photoShape.width / imgW, photoShape.height / imgH)
-                : 1.0
-                readonly property real tx: (photoShape.width - imgW * s) * 0.5
-                readonly property real ty: (photoShape.height - imgH * s) * 0.5
-
-                strokeWidth: 0
-                strokeColor: "transparent"
-                fillItem: photoImg
-                fillTransform: Qt.matrix4x4(
-                    s, 0, 0, tx,
-                    0, s, 0, ty,
-                    0, 0, 1, 0,
-                    0, 0, 0, 1
-                )
-                startX: iconBadge.width
-                startY: iconBadge.height / 2
-
-                PathAngleArc {
-                    centerX: iconBadge.width / 2
-                    centerY: iconBadge.height / 2
-                    radiusX: iconBadge.width / 2
-                    radiusY: iconBadge.height / 2
-                    startAngle: 0
-                    sweepAngle: 360
-                }
+                const iw = photoImg.implicitWidth;
+                const ih = photoImg.implicitHeight;
+                const scale = Math.max(width / iw, height / ih);
+                const dw = iw * scale;
+                const dh = ih * scale;
+                ctx.drawImage(photoImg, (width - dw) / 2, (height - dh) / 2, dw, dh);
+                ctx.restore();
             }
         }
 

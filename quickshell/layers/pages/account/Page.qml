@@ -1,7 +1,6 @@
 // layers/pages/account/Page.qml
 
 import QtQuick
-import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Effects
 import QtQuick.Shapes
@@ -20,14 +19,19 @@ Column {
     readonly property string linuxUser: Quickshell.env("USER") || "user"
     readonly property string homeDir: Quickshell.env("HOME") || ("/home/" + linuxUser)
     readonly property string facePath: homeDir + "/.face"
-    property bool hasFaceFile: false
+    property bool localHasFaceFile: false
+    readonly property bool hasFaceFile: settingsRoot ? settingsRoot.hasFaceFile : localHasFaceFile
 
-    FileView {
-        id: faceProbe
-        path: pageRoot.facePath
-        watchChanges: true
-        onLoaded: pageRoot.hasFaceFile = true
-        onLoadFailed: pageRoot.hasFaceFile = false
+    Component.onCompleted: {
+        if (!settingsRoot) localFaceCheckProc.running = true;
+    }
+
+    Process {
+        id: localFaceCheckProc
+        command: ["test", "-s", pageRoot.facePath]
+        onExited: (code) => {
+            pageRoot.localHasFaceFile = code === 0;
+        }
     }
 
     property string displayName: settingsRoot?.userDisplayName || linuxUser
@@ -36,9 +40,10 @@ Column {
 
     function bumpAvatar() {
         avatarRevision += 1;
-        faceProbe.reload();
         if (settingsRoot) {
             settingsRoot.avatarRevision += 1;
+        } else {
+            localFaceCheckProc.running = true;
         }
     }
 
@@ -58,16 +63,13 @@ Column {
         }
     }
 
-    FileDialog {
-        id: avatarFileDialog
-        title: "Choose Profile Picture"
-        nameFilters: ["Image files (*.png *.jpg *.jpeg *.webp)"]
-        onAccepted: {
-            const raw = selectedFile.toString();
-            const cleanPath = raw.startsWith("file://") ? decodeURIComponent(raw.slice(7)) : raw;
-            if (cleanPath.length > 0) {
-                pageRoot.openCropPopup(cleanPath);
-            }
+    function openAvatarPicker() {
+        if (pageRoot.settingsRoot && pageRoot.settingsRoot.openImagePicker) {
+            pageRoot.settingsRoot.openImagePicker({
+                title: "Choose profile picture",
+                startFolder: pageRoot.homeDir + "/Pictures",
+                onSelected: (pickedPath) => pageRoot.openCropPopup(pickedPath)
+            });
         }
     }
 
@@ -115,49 +117,37 @@ Column {
 
                 Image {
                     id: heroAvatarImg
-                    anchors.fill: parent
                     visible: false
-                    smooth: true
-                    mipmap: true
                     cache: false
                     source: pageRoot.hasFaceFile ? ("file://" + pageRoot.facePath + "?rev=" + pageRoot.avatarRevision) : ""
+                    onStatusChanged: if (status === Image.Ready) heroAvatarCanvas.requestPaint()
+                    onSourceChanged: if (status === Image.Ready) heroAvatarCanvas.requestPaint()
                 }
 
-                Shape {
-                    id: heroShape
+                Canvas {
+                    id: heroAvatarCanvas
                     anchors.fill: parent
-                    visible: heroAvatarImg.status === Image.Ready
-                    preferredRendererType: Shape.CurveRenderer
+                    visible: pageRoot.hasFaceFile && heroAvatarImg.status === Image.Ready
+                    antialiasing: true
+                    onWidthChanged: requestPaint()
+                    onHeightChanged: requestPaint()
+                    onPaint: {
+                        if (heroAvatarImg.status !== Image.Ready || width <= 0 || height <= 0) return;
+                        const ctx = getContext("2d");
+                        ctx.reset();
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.arc(width / 2, height / 2, Math.min(width, height) / 2, 0, Math.PI * 2);
+                        ctx.closePath();
+                        ctx.clip();
 
-                    ShapePath {
-                        readonly property real imgW: heroAvatarImg.implicitWidth
-                        readonly property real imgH: heroAvatarImg.implicitHeight
-                        readonly property real s: (imgW > 0 && imgH > 0)
-                        ? Math.max(heroShape.width / imgW, heroShape.height / imgH)
-                        : 1.0
-                        readonly property real tx: (heroShape.width - imgW * s) * 0.5
-                        readonly property real ty: (heroShape.height - imgH * s) * 0.5
-
-                        strokeWidth: 0
-                        strokeColor: "transparent"
-                        fillItem: heroAvatarImg
-                        fillTransform: Qt.matrix4x4(
-                            s, 0, 0, tx,
-                            0, s, 0, ty,
-                            0, 0, 1, 0,
-                            0, 0, 0, 1
-                        )
-                        startX: avatarCircle.width
-                        startY: avatarCircle.height / 2
-
-                        PathAngleArc {
-                            centerX: avatarCircle.width / 2
-                            centerY: avatarCircle.height / 2
-                            radiusX: avatarCircle.width / 2
-                            radiusY: avatarCircle.height / 2
-                            startAngle: 0
-                            sweepAngle: 360
-                        }
+                        const iw = heroAvatarImg.implicitWidth;
+                        const ih = heroAvatarImg.implicitHeight;
+                        const scale = Math.max(width / iw, height / ih);
+                        const dw = iw * scale;
+                        const dh = ih * scale;
+                        ctx.drawImage(heroAvatarImg, (width - dw) / 2, (height - dh) / 2, dw, dh);
+                        ctx.restore();
                     }
                 }
 
@@ -221,7 +211,7 @@ Column {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: avatarFileDialog.open()
+                    onClicked: pageRoot.openAvatarPicker()
                 }
             }
         }
@@ -273,7 +263,7 @@ Column {
                 subtitle: "Sets ~/.face for lockscreen, greeter, and shell"
                 iconSource: Qt.resolvedUrl(Quickshell.shellDir + "/icons/" + ("photo_camera_fill_24dp.svg"))
                 iconFallback: "\udb80\udd00"
-                onClicked: avatarFileDialog.open()
+                onClicked: pageRoot.openAvatarPicker()
             }
 
             M3SegmentedItem {

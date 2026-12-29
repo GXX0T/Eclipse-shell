@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -90,6 +91,24 @@ def install_packages(manifest: Dict[str, Any], selected_pkg_ids: List[str], sele
     skipped_apps: List[str] = []
     build_env = dict(os.environ, PAGER="cat", GIT_PAGER="cat", LC_ALL="C.UTF-8")
 
+    def clear_stale_db_lock() -> None:
+        db_lock = Path("/var/lib/pacman/db.lck")
+        if not db_lock.exists():
+            return
+        # Give active pacman/paru transactions up to 15 seconds to finish.
+        for _ in range(15):
+            pacman_running = subprocess.run(["pgrep", "-x", "pacman"], capture_output=True).returncode == 0
+            paru_running = subprocess.run(["pgrep", "-x", "paru"], capture_output=True).returncode == 0
+            if not pacman_running and not paru_running:
+                break
+            time.sleep(1)
+        pacman_running = subprocess.run(["pgrep", "-x", "pacman"], capture_output=True).returncode == 0
+        paru_running = subprocess.run(["pgrep", "-x", "paru"], capture_output=True).returncode == 0
+        if not pacman_running and not paru_running:
+            subprocess.run(["sudo", "rm", "-f", str(db_lock)], capture_output=True)
+
+    clear_stale_db_lock()
+
     for item in all_entries:
         if item.get("required") or item["id"] in wanted_ids:
             for pkg_name in item["pkg"].split():
@@ -107,6 +126,7 @@ def install_packages(manifest: Dict[str, Any], selected_pkg_ids: List[str], sele
         for idx, pkg in enumerate(pacman_pkgs):
             pct = 0.18 + (0.07 * (idx / max(1, len(pacman_pkgs))))
             emit("progress", step="packages", progress=round(pct, 2), message=f"Installing {pkg} ({idx + 1}/{len(pacman_pkgs)})...")
+            clear_stale_db_lock()
             cmd = [*sudo_cmd, "pacman", "-S", "--needed", "--noconfirm", "--ask=4", pkg]
             rc, tail = run_with_stall_timeout(cmd, env=build_env, stall_seconds=10)
             if rc != 0:
@@ -130,6 +150,7 @@ def install_packages(manifest: Dict[str, Any], selected_pkg_ids: List[str], sele
             if os.environ.get("SUDO_ASKPASS"):
                 cmd.extend(["--sudoflags", "-A"])
             cmd.append(pkg)
+            clear_stale_db_lock()
             rc, tail = run_with_stall_timeout(cmd, env=build_env, stall_seconds=10)
             if rc != 0:
                 if pkg in required_pkgs:
