@@ -56,9 +56,11 @@ Item {
             "mv -f \"$1.png\" \"$1\" && { [ -z \"$2\" ] || cp -f \"$1\" \"$2\"; }",
             "sh", popupRoot.outputPath, popupRoot.secondaryOutputPath
         ]
-        onExited: {
-            popupRoot.visible = false;
-            popupRoot.applied();
+        onExited: (code) => {
+            if (code === 0) {
+                popupRoot.visible = false;
+                popupRoot.applied();
+            }
         }
     }
 
@@ -502,6 +504,8 @@ Item {
                             cleanCaptureBox.visible = false;
                             if (result.saveToFile(popupRoot.outputPath + ".png")) {
                                 syncSecondaryProc.running = true;
+                            } else {
+                                popupRoot.visible = false;
                             }
                             }, popupRoot.outputSize);
                     }

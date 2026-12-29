@@ -155,7 +155,7 @@ Column {
 
                 Text {
                     anchors.centerIn: parent
-                    visible: heroAvatarImg.status !== Image.Ready
+                    visible: !heroAvatarCanvas.visible
                     text: pageRoot.displayName.length > 0 ? pageRoot.displayName.charAt(0).toUpperCase() : "U"
                     color: Colors.primaryContainerOn
                     font.pixelSize: 44

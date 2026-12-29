@@ -42,19 +42,39 @@ FloatingWindow {
     property int avatarRevision: 0
     readonly property string facePath: (Quickshell.env("HOME") || "") + "/.face"
     property bool hasFaceFile: false
+    property int _faceRetries: 0
 
     function checkFaceFile() {
+        _faceRetries = 0;
+        faceRetryTimer.stop();
+        faceCheckProc.running = false;
         faceCheckProc.running = true;
     }
 
     onAvatarRevisionChanged: checkFaceFile()
     Component.onCompleted: checkFaceFile()
 
+    Timer {
+        id: faceRetryTimer
+        interval: 250
+        onTriggered: {
+            faceCheckProc.running = false;
+            faceCheckProc.running = true;
+        }
+    }
+
     Process {
         id: faceCheckProc
         command: ["test", "-s", root.facePath]
         onExited: (code) => {
-            root.hasFaceFile = code === 0;
+            if (code === 0) {
+                root.hasFaceFile = true;
+            } else if (root._faceRetries < 4) {
+                root._faceRetries += 1;
+                faceRetryTimer.restart();
+            } else {
+                root.hasFaceFile = false;
+            }
         }
     }
 
