@@ -115,6 +115,12 @@ ClippingRectangle {
         }
     }
 
+    Timer {
+        id: artRetryTimer
+        interval: 250
+        onTriggered: root.updateArtwork()
+    }
+
     readonly property url resolvedPlayerIcon: {
         if (!root.player) return Qt.resolvedUrl(Quickshell.shellDir + "/icons/" + ("play_arrow_fill_24dp.svg"));
 
@@ -167,7 +173,10 @@ ClippingRectangle {
         let raw = (root.player && root.player.trackArtUrl ? root.player.trackArtUrl : metaUrl).toString().trim();
         if (!raw) return "";
         if (raw.startsWith("https://spotify.com")) {
-            return raw.replace("https://spotify.com", "https://scdn.co");
+            return raw.replace("https://spotify.com", "https://i.scdn.co/image/");
+        }
+        if (raw.startsWith("https://scdn.co")) {
+            return raw.replace("https://scdn.co", "https://i.scdn.co/image/");
         }
         return raw;
     }
@@ -282,20 +291,33 @@ ClippingRectangle {
         id: artFetchProc
         property string targetUrl: ""
         command: [
-            "sh", "-c",
+            "bash", "-c",
             "hash=$(printf '%s' \"$1\" | md5sum | cut -d' ' -f1); " +
             "dest=\"/tmp/qs_art_${hash}.img\"; " +
             "if [ ! -s \"$dest\" ]; then " +
-            "  curl -fsSL -A 'Mozilla/5.0' --max-time 6 -o \"$dest.tmp\" \"$1\" && mv \"$dest.tmp\" \"$dest\" || exit 1; " +
+            "  px=''; " +
+            "  if [ -n \"$https_proxy\" ]; then px=\"$https_proxy\"; " +
+            "  elif (echo >/dev/tcp/127.0.0.1/10808) >/dev/null 2>&1; then px='socks5h://127.0.0.1:10808'; " +
+            "  elif (echo >/dev/tcp/127.0.0.1/10809) >/dev/null 2>&1; then px='http://127.0.0.1:10809'; " +
+            "  elif (echo >/dev/tcp/127.0.0.1/2080) >/dev/null 2>&1; then px='socks5h://127.0.0.1:2080'; " +
+            "  elif (echo >/dev/tcp/127.0.0.1/7890) >/dev/null 2>&1; then px='http://127.0.0.1:7890'; fi; " +
+            "  if [ -n \"$px\" ]; then " +
+            "    curl -fsSL -L -x \"$px\" -A 'Mozilla/5.0' --connect-timeout 2 --max-time 6 -o \"$dest.tmp\" \"$1\" 2>/dev/null " +
+            "      || curl -fsSL -L -A 'Mozilla/5.0' --connect-timeout 2 --max-time 5 -o \"$dest.tmp\" \"$1\" 2>/dev/null || exit 1; " +
+            "  else " +
+            "    curl -fsSL -L -A 'Mozilla/5.0' --connect-timeout 2 --max-time 5 -o \"$dest.tmp\" \"$1\" 2>/dev/null || exit 1; " +
+            "  fi; " +
+            "  magic=$(head -c 4 \"$dest.tmp\" 2>/dev/null); " +
+            "  case \"$magic\" in $'\\377\\330\\377'*|$'\\211PNG'*|GIF8|RIFF) mv \"$dest.tmp\" \"$dest\" ;; *) rm -f \"$dest.tmp\"; exit 1 ;; esac; " +
             "fi; " +
             "printf '%s\\n' \"$dest\"",
-            "sh", artFetchProc.targetUrl
+            "bash", artFetchProc.targetUrl
         ]
         stdout: SplitParser {
             onRead: (data) => {
                 const path = data.trim();
                 if (path !== "" && artFetchProc.targetUrl === root.rawArtUrl) {
-                    root.cachedArtSource = "file://" + path;
+                    root.cachedArtSource = "file://" + path + "?v=" + root.artRevision;
                     root.extractColorFromFile(path);
                 }
             }
@@ -326,6 +348,9 @@ ClippingRectangle {
         function onTrackTitleChanged() {
             root.syncProgress();
             root.updateArtwork();
+            if (!root.rawArtUrl) {
+                artRetryTimer.restart();
+            }
             if (root.isSpotify && !spotifyStateProc.running) {
                 spotifyStateProc.running = true;
             }
