@@ -20,7 +20,7 @@ A M3 (Material 3) design desktop shell, built with [Quickshell](https://quickshe
 
 `Hyprland` version `0.55` or higher
 
-`Quickshell` version `x` or higher
+`Quickshell` version `0.3.2` or higher
 
 >[!TIP]
 > If you don't have them installed, the installation script will tell you that and **will do that for you**. Follow the instructions on the console and you are good to go.
