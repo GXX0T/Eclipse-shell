@@ -19,6 +19,15 @@ Column {
     readonly property string linuxUser: Quickshell.env("USER") || "user"
     readonly property string homeDir: Quickshell.env("HOME") || ("/home/" + linuxUser)
     readonly property string facePath: homeDir + "/.face"
+    property bool hasFaceFile: false
+
+    FileView {
+        id: faceProbe
+        path: pageRoot.facePath
+        watchChanges: true
+        onLoaded: pageRoot.hasFaceFile = true
+        onLoadFailed: pageRoot.hasFaceFile = false
+    }
 
     property string displayName: settingsRoot?.userDisplayName || linuxUser
     property int avatarRevision: settingsRoot?.avatarRevision || 0
@@ -26,6 +35,7 @@ Column {
 
     function bumpAvatar() {
         avatarRevision += 1;
+        faceProbe.reload();
         if (settingsRoot) {
             settingsRoot.avatarRevision += 1;
         }
@@ -125,7 +135,7 @@ Column {
                     smooth: true
                     mipmap: true
                     cache: false
-                    source: "file://" + pageRoot.facePath + "?rev=" + pageRoot.avatarRevision
+                    source: pageRoot.hasFaceFile ? ("file://" + pageRoot.facePath + "?rev=" + pageRoot.avatarRevision) : ""
                 }
 
                 Shape {

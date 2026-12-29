@@ -275,6 +275,7 @@ Rectangle {
         readonly property int qIdx: srcStr.indexOf("?")
         readonly property string basePath: qIdx >= 0 ? srcStr.substring(0, qIdx) : srcStr
         readonly property bool isPhoto: basePath.length > 0 && !basePath.endsWith(".svg")
+        readonly property bool isMissingFace: basePath.endsWith("/.face") && photoImg.status !== Image.Ready
         readonly property bool showPhoto: isPhoto && photoImg.status === Image.Ready
 
         color: {
@@ -300,7 +301,7 @@ Rectangle {
             smooth: true
             mipmap: true
             cache: false
-            source: iconBadge.isPhoto ? itemRoot.iconSource : ""
+            source: iconBadge.isPhoto && !iconBadge.isMissingFace ? itemRoot.iconSource : ""
         }
 
         Shape {

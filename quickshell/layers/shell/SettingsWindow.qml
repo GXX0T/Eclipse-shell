@@ -40,6 +40,16 @@ FloatingWindow {
     property string screenTimeSummary: "Active session"
     property string userDisplayName: Quickshell.env("USER") || "User"
     property int avatarRevision: 0
+    readonly property string facePath: (Quickshell.env("HOME") || "") + "/.face"
+    property bool hasFaceFile: false
+
+    FileView {
+        id: faceProbe
+        path: root.facePath
+        watchChanges: true
+        onLoaded: root.hasFaceFile = true
+        onLoadFailed: root.hasFaceFile = false
+    }
 
     property var _cropCallback: null
     property var _timePickerCallback: null
@@ -231,7 +241,7 @@ FloatingWindow {
                 title: root.userDisplayName,
                 subtitle: "Account, avatar & user profile",
                 icon: "person_24dp.svg",
-                iconUrl: "file://" + (Quickshell.env("HOME") || "") + "/.face?rev=" + root.avatarRevision,
+                iconUrl: root.hasFaceFile ? ("file://" + root.facePath + "?rev=" + root.avatarRevision) : "",
                 badgeBg: "#aadff8",
                 badgeFg: "#507b89"
             }

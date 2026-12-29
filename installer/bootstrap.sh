@@ -107,6 +107,18 @@ else
     fi
 fi
 
+# 1c. Rebuild quickshell-git if system Qt6 updated past the prebuilt binary's Qt version
+if command -v quickshell >/dev/null 2>&1; then
+    if quickshell --version 2>&1 | grep -q "without rebuilding the package"; then
+        warn "Qt6 version mismatch detected for quickshell — rebuilding quickshell-git..."
+        if command -v paru >/dev/null 2>&1; then
+            paru -S --needed --noconfirm --rebuild quickshell-git >>"$LOG_FILE" 2>&1 || true
+        elif command -v yay >/dev/null 2>&1; then
+            yay -S --needed --noconfirm --rebuild quickshell-git >>"$LOG_FILE" 2>&1 || true
+        fi
+    fi
+fi
+
 # 2. Hyprland Session Gate
 step "Checking Hyprland session..."
 
