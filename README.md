@@ -83,8 +83,8 @@ https://github.com/user-attachments/assets/aa6279cc-9b77-4e20-a95c-9ec5e1591173
 Eclipse Shell includes built-in automatic and manual bug reporting. Open **Settings → System → Bug report**, fill out the required fields, and you're good to go, thanks!
 
 ## Inspiration
-
-- **[Caelestia Shell](https://github.com/caelestia-dots/shell)** - Huge thanks to Caelestia; this exact shell sparked my interest in Linux, Hyprland, and ricing in the first place.
+- **[Pixel OS (Android 17+)](https://android.com)** & **[Material 3 Expressive](https://material.io)** - The primary design foundation behind the shell's layout, motion, and overall look and feel.
+- **[Caelestia Shell](https://github.com/caelestia-dots/shell)** - Huge thanks to Caelestia. This exact shell sparked my interest in Linux, Hyprland, and ricing itself.
 - **[end-4 (dots-hyprland)](https://github.com/end-4/dots-hyprland)** - Took plenty of design ideas and inspiration from here as well. Love your M3 implementation!
 
 ## Contribution
