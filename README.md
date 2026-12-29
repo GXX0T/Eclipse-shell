@@ -31,7 +31,7 @@ curl -fsSL https://https://githubusercontent.com/GXX0T/Eclipse-shell/main/instal
 ```
 
 > [!WARNING]
-> Currently, the entire shell has only been tested on **CachyOS**. You are welcome to try it on other Arch-based distros, though I cannot guarantee everything will work properly yet. Support for more [distros](#supported-distros) will be added over time.
+> Currently, the entire shell has only been tested on **CachyOS**. You are welcome to try it on other Arch-based distros, though I cannot guarantee everything will work properly yet. Support for more [distros](#supported-distros) will be added over time. Please note, its in **Public Beta Release**, bugs are expected. 
 >
 > Found a bug or compatibility issue? Please open a [Bug report](#bug-report).
 
