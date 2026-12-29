@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/aa6279cc-9b77-4e20-a95c-9ec5e1591173
 ## Installation
 
 ```bash
-curl -fsSL https://https://githubusercontent.com/GXX0T/Eclipse-shell/main/installer/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/GXX0T/Eclipse-shell/main/installer/bootstrap.sh | bash
 ```
 
 > [!WARNING]
