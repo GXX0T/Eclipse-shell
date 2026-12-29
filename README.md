@@ -6,7 +6,7 @@
 [![Stars](https://img.shields.io/github/stars/GXX0T/Eclipse-shell?style=for-the-badge&logo=andela&color=F28B82&logoColor=D9E0EE&labelColor=1E202B&v=1)](https://github.com/GXX0T/Eclipse-shell/stargazers)
 [![Repo Size](https://img.shields.io/github/repo-size/GXX0T/Eclipse-shell?style=for-the-badge&label=SIZE&logo=protondrive&color=FDD663&logoColor=D9E0EE&labelColor=1E202B)](https://github.com/GXX0T/Eclipse-shell)
 [![License](https://img.shields.io/github/license/GXX0T/Eclipse-shell?style=for-the-badge&logo=opensourceinitiative&color=81C995&logoColor=D9E0EE&labelColor=1E202B&v=gpl3)](https://github.com/GXX0T/Eclipse-shell/blob/main/LICENSE)
-
+[![Visitors](https://api.visitorbadge.io/api/VisitorHit?user=GXX0T&repo=Eclipse-shell&countColor=%23C58AF9&labelColor=%231E202B&label=VISITORS&style=for-the-badge)](https://github.com/GXX0T/Eclipse-shell)
 </div>
 
 ---
