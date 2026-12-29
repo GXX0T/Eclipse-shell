@@ -16,7 +16,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 FIRST_PKG_DIR = SCRIPT_DIR.parent
@@ -37,13 +37,58 @@ def is_pkg_satisfied(pkg_name: str) -> bool:
     """Checks if pkg_name (or a package providing it) is already installed."""
     return subprocess.run(["pacman", "-T", pkg_name], capture_output=True).returncode == 0
 
+def run_with_stall_timeout(cmd: List[str], env: Dict[str, str], stall_seconds: int = 10) -> Tuple[int, str]:
+    """Run a command, aborting if it produces no output for too long."""
+    import select
+    import time
+
+    proc = subprocess.Popen(
+        cmd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        env=env,
+        bufsize=1,
+    )
+    lines: List[str] = []
+    last_activity = time.monotonic()
+
+    assert proc.stdout is not None
+    while True:
+        if proc.poll() is not None:
+            rem = proc.stdout.read()
+            if rem:
+                lines.extend(rem.splitlines())
+            break
+
+        ready, _, _ = select.select([proc.stdout], [], [], 1.0)
+        if ready:
+            line = proc.stdout.readline()
+            if line:
+                lines.append(line.rstrip())
+                last_activity = time.monotonic()
+        elif (time.monotonic() - last_activity) > stall_seconds:
+            proc.kill()
+            proc.wait()
+            return -9, f"Timed out after {stall_seconds}s with no download/build progress"
+
+    return proc.returncode or 0, "\n".join(lines[-8:])
+
 def install_packages(manifest: Dict[str, Any], selected_pkg_ids: List[str], selected_app_ids: List[str]) -> None:
     all_entries = manifest.get("packages", []) + manifest.get("apps", [])
     wanted_ids = set(selected_pkg_ids) | set(selected_app_ids)
+    required_pkgs = {
+        pkg_name
+        for item in all_entries
+        if item.get("required")
+        for pkg_name in item["pkg"].split()
+    }
 
     pacman_pkgs: List[str] = []
     aur_pkgs: List[str] = []
-    package_env = dict(os.environ, PAGER="cat", GIT_PAGER="cat", LC_ALL="C.UTF-8")
+    skipped_apps: List[str] = []
+    build_env = dict(os.environ, PAGER="cat", GIT_PAGER="cat", LC_ALL="C.UTF-8")
 
     for item in all_entries:
         if item.get("required") or item["id"] in wanted_ids:
@@ -59,10 +104,16 @@ def install_packages(manifest: Dict[str, Any], selected_pkg_ids: List[str], sele
     if pacman_pkgs:
         emit("progress", step="packages", progress=0.18, message=f"Installing {len(pacman_pkgs)} official packages...")
         sudo_cmd = ["sudo", "-A"] if os.environ.get("SUDO_ASKPASS") else ["sudo"]
-        cmd = [*sudo_cmd, "pacman", "-S", "--needed", "--noconfirm", "--ask=4", *pacman_pkgs]
-        proc = subprocess.run(cmd, capture_output=True, text=True, env=package_env, stdin=subprocess.DEVNULL)
-        if proc.returncode != 0:
-            raise RuntimeError(f"pacman failed: {proc.stderr.strip() or proc.stdout.strip()}")
+        for idx, pkg in enumerate(pacman_pkgs):
+            pct = 0.18 + (0.07 * (idx / max(1, len(pacman_pkgs))))
+            emit("progress", step="packages", progress=round(pct, 2), message=f"Installing {pkg} ({idx + 1}/{len(pacman_pkgs)})...")
+            cmd = [*sudo_cmd, "pacman", "-S", "--needed", "--noconfirm", "--ask=4", pkg]
+            rc, tail = run_with_stall_timeout(cmd, env=build_env, stall_seconds=10)
+            if rc != 0:
+                if pkg in required_pkgs:
+                    raise RuntimeError(f"Required package '{pkg}' failed:\n{tail}")
+                skipped_apps.append(pkg)
+                emit("progress", step="packages", progress=round(pct, 2), message=f"Skipped {pkg} (stalled or unavailable)")
 
     if aur_pkgs:
         helper = find_aur_helper()
@@ -79,10 +130,12 @@ def install_packages(manifest: Dict[str, Any], selected_pkg_ids: List[str], sele
             if os.environ.get("SUDO_ASKPASS"):
                 cmd.extend(["--sudoflags", "-A"])
             cmd.append(pkg)
-            proc = subprocess.run(cmd, capture_output=True, text=True, env=package_env, stdin=subprocess.DEVNULL)
-            if proc.returncode != 0:
-                detail = (proc.stderr.strip() or proc.stdout.strip()).splitlines()[-6:]
-                raise RuntimeError(f"{helper} failed on '{pkg}':\n" + "\n".join(detail))
+            rc, tail = run_with_stall_timeout(cmd, env=build_env, stall_seconds=10)
+            if rc != 0:
+                if pkg in required_pkgs:
+                    raise RuntimeError(f"Required package '{pkg}' failed:\n{tail}")
+                skipped_apps.append(pkg)
+                emit("progress", step="packages", progress=round(pct, 2), message=f"Skipped {pkg} (stalled or unavailable)")
 
 def deploy_quickshell() -> None:
     src_qs = REPO_DIR / "quickshell"

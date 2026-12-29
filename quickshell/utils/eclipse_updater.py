@@ -100,7 +100,9 @@ def cmd_check() -> None:
     local_manifest = parse_eclipse_manifest(CFG_HOME / "quickshell/config/EclipseManifest.qml")
     current_sha = str(state.get("installedCommit", "")).strip()
     current_ver = local_manifest.get("versionLabel") or str(state.get("installedVersion", "17 PB1"))
-    current_build = local_manifest.get("buildNumber") or str(state.get("installedBuild", ""))
+    current_build = str(state.get("installedBuild", "")).strip() or str(
+        local_manifest.get("buildNumber", "")
+    ).strip()
     last_date = str(state.get("eclipseUpdatedAt", state.get("installedAt", "Recently")))
 
     try:
@@ -124,10 +126,8 @@ def cmd_check() -> None:
         raw_logs = subprocess.run(cmd, capture_output=True, text=True)
         commits = [l.strip() for l in raw_logs.stdout.splitlines() if l.strip()]
 
-        has_update = (
-            (current_sha != head_sha if current_sha else False)
-            or (remote_build != "" and remote_build != current_build)
-        )
+        # Trigger updates strictly when the EclipseManifest buildNumber changes.
+        has_update = bool(remote_build and current_build and remote_build != current_build)
 
         summary = remote_manifest.get("summary") or (
             f"Eclipse Shell {remote_ver} ({codename}) brings fresh Material 3 refinements and stability improvements."
@@ -235,12 +235,25 @@ def cmd_update() -> None:
         emit("progress", progress=0.52, message="Updating Quickshell components & layers...")
         src_qs = repo / "quickshell"
         dst_qs = CFG_HOME / "quickshell"
+
+        def ignore_qs_files(directory: str, entries: List[str]) -> List[str]:
+            ignored: List[str] = []
+            rel_dir = Path(directory).relative_to(src_qs)
+            for name in entries:
+                if name in ("eclipse_installer", "__pycache__", ".git") or name.endswith((".pyc", ".log", ".md")):
+                    ignored.append(name)
+                elif name.endswith(".json") and not (
+                    rel_dir == Path("templates") and name == "colors_template.json"
+                ):
+                    ignored.append(name)
+            return ignored
+
         if src_qs.is_dir():
             shutil.copytree(
                 src_qs,
                 dst_qs,
                 dirs_exist_ok=True,
-                ignore=shutil.ignore_patterns("eclipse_installer", "__pycache__", "*.pyc", "*.json", ".git"),
+                ignore=ignore_qs_files,
             )
 
         emit("progress", progress=0.74, message="Updating dotfiles & Matugen templates...")

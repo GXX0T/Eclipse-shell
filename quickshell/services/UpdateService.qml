@@ -249,6 +249,7 @@ Singleton {
         updateStepText = "Synchronizing package databases...";
         upgradeProc.totalPkgs = Math.max(1, updateCount);
         upgradeProc.upgradedCount = 0;
+        upgradeStallTimer.restart();
         upgradeProc.running = true;
     }
 
@@ -268,6 +269,21 @@ Singleton {
         onTriggered: {
             root._minDelayDone = true;
             root.finishCheckIfReady();
+        }
+    }
+
+    Timer {
+        id: upgradeStallTimer
+        interval: 30000
+        repeat: false
+        onTriggered: {
+            if (upgradeProc.running) {
+                upgradeProc.running = false;
+                root.updating = false;
+                root.updateIndeterminate = false;
+                root.upgradeErrorText = "System update timed out after 30s (mirror stalled or /var/lib/pacman/db.lck is locked).";
+                root.state = "idle";
+            }
         }
     }
 
@@ -396,6 +412,7 @@ Singleton {
         ]
         stdout: SplitParser {
             onRead: (line) => {
+                upgradeStallTimer.restart();
                 const t = line.trim();
                 if (!t) return;
                 try {
@@ -526,6 +543,7 @@ Singleton {
         }
 
         onExited: (code) => {
+            upgradeStallTimer.stop();
             root._sudoAskpassPath = "";
             root.updateIndeterminate = false;
             if (code === 0) {
