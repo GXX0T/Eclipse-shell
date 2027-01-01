@@ -28,7 +28,29 @@ Scope {
         readonly property bool isOpen: Properties.commandCenterOpen
         readonly property bool isExpanded: Properties.commandCenterExpanded
         readonly property bool isDragging: Properties.commandCenterDragging
-        readonly property bool isFullscreen: WindowService.isScreenFullscreen(barWindow.screen)
+        readonly property bool rawFullscreen: WindowService.isScreenFullscreen(barWindow.screen)
+        property bool isFullscreen: false
+        readonly property bool isSpecialOpen: WindowService.isScreenSpecialOpen(barWindow.screen)
+
+        onRawFullscreenChanged: {
+            if (rawFullscreen) {
+                unfullscreenHoldTimer.stop();
+                isFullscreen = true;
+            } else {
+                unfullscreenHoldTimer.restart();
+            }
+        }
+
+        Timer {
+            id: unfullscreenHoldTimer
+            interval: 180
+            repeat: false
+            onTriggered: {
+                if (!barWindow.rawFullscreen) {
+                    barWindow.isFullscreen = false;
+                }
+            }
+        }
         property real fullscreenPeekProgress: 0.0
         property bool fullscreenPeekDragging: false
         readonly property bool fullscreenPeekActive: isFullscreen && !shadeActive && (fullscreenPeekProgress > 0.005 || fullscreenPeekDragging)
@@ -214,7 +236,7 @@ Scope {
         }
 
         implicitHeight: screen ? screen.height : 1080
-        exclusiveZone: isFullscreen ? 0 : Properties.barHeight
+        exclusiveZone: (isFullscreen || isSpecialOpen) ? 0 : Properties.barHeight
         color: "transparent"
 
         WlrLayershell.namespace: "quickshell:bar"
@@ -270,7 +292,7 @@ Scope {
             height: Properties.barHeight
             color: barWindow.surfaceFillColor
             clip: true
-            visible: !barWindow.isFullscreen
+            visible: !barWindow.isFullscreen && !barWindow.isSpecialOpen
 
             Behavior on color {
                 enabled: !Properties.brightnessAdjusting
@@ -636,7 +658,7 @@ Scope {
             radius: Properties.cornerRadius
             color: barWindow.surfaceFillColor
             opacity: Properties.brightnessAdjusting ? 0.0 : 1.0
-            visible: !barWindow.isFullscreen
+            visible: !barWindow.isFullscreen && !barWindow.isSpecialOpen
             corner: "topLeft"
         }
 
@@ -646,18 +668,17 @@ Scope {
             radius: Properties.cornerRadius
             color: barWindow.surfaceFillColor
             opacity: Properties.brightnessAdjusting ? 0.0 : 1.0
-            visible: !barWindow.isFullscreen
+            visible: !barWindow.isFullscreen && !barWindow.isSpecialOpen
             corner: "topRight"
         }
-        // Top-edge gesture, capped at Stage 1.
+        // Top-edge gesture (only active when peek strip isn't already covering the top edge)
 
         MouseArea {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: barWindow.fullscreenPeekActive
-                ? fullscreenPeekStrip.stripHeight
-                : Math.round((barWindow.isFullscreen ? 14 : 10) * Properties.displayScale)
+            height: Math.round((barWindow.isFullscreen ? 14 : 10) * Properties.displayScale)
+            enabled: !barWindow.fullscreenPeekActive
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             property real startY: 0
             property bool pullingPeekOnly: false

@@ -12,10 +12,16 @@ Singleton {
     property string pendingFocusAddress: ""
     property var activeWorkspaceByMonitor: ({})
     property var fullscreenMonitorIds: ({})
+    property var specialMonitorIds: ({})
 
     function isScreenFullscreen(screen) {
         if (!screen || !screen.name) return false;
         return Boolean(fullscreenMonitorIds[screen.name]);
+    }
+
+    function isScreenSpecialOpen(screen) {
+        if (!screen || !screen.name) return false;
+        return Boolean(specialMonitorIds[screen.name]);
     }
 
     // 1-frame timer so Wayland commits WlrKeyboardFocus.None before Hyprland processes focuswindow
@@ -36,71 +42,63 @@ Singleton {
 
 
     function refresh() {
-        monitorsScanProc.running = false;
-        monitorsScanProc.running = true;
-        clientsScanProc.running = false;
-        clientsScanProc.running = true;
-    }
-
-    function recomputeFullscreenMonitors() {
-        const wsMap = root.activeWorkspaceByMonitor || {};
-        const monNames = Object.keys(wsMap);
-        const fsByWs = {};
-        const list = root.clients || [];
-
-        for (let i = 0; i < list.length; ++i) {
-            const c = list[i];
-            if (!c || !c.mapped) continue;
-            if ((Number(c.fullscreen) || 0) > 0 && c.workspace && c.workspace.id !== undefined) {
-                fsByWs[String(c.workspace.id)] = true;
-            }
-        }
-
-        const nextFs = {};
-        for (let j = 0; j < monNames.length; ++j) {
-            const mName = monNames[j];
-            const wsId = String(wsMap[mName]);
-            if (fsByWs[wsId]) {
-                nextFs[mName] = true;
-            }
-        }
-        root.fullscreenMonitorIds = nextFs;
+        atomicStateProc.running = false;
+        atomicStateProc.running = true;
     }
 
     Process {
-        id: monitorsScanProc
-        command: ["hyprctl", "monitors", "-j"]
+        id: atomicStateProc
+        command: [
+            "python3", "-c",
+            "import json, subprocess\n" +
+            "mons = json.loads(subprocess.check_output(['hyprctl', 'monitors', '-j'], text=True))\n" +
+            "clients = json.loads(subprocess.check_output(['hyprctl', 'clients', '-j'], text=True))\n" +
+            "print(json.dumps({'monitors': mons, 'clients': clients}))\n"
+        ]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    const mons = JSON.parse(this.text || "[]");
-                    const map = {};
-                    for (let i = 0; i < mons.length; ++i) {
-                        if (mons[i] && mons[i].name && mons[i].activeWorkspace) {
-                            map[mons[i].name] = mons[i].activeWorkspace.id;
+                    const payload = JSON.parse(this.text || "{}");
+                    const mons = payload.monitors || [];
+                    const parsedClients = payload.clients || [];
+                    parsedClients.sort((a, b) => (a.focusHistoryID ?? 999) - (b.focusHistoryID ?? 999));
+
+                    const fsByWs = {};
+                    for (let i = 0; i < parsedClients.length; ++i) {
+                        const c = parsedClients[i];
+                        if (!c || !c.mapped) continue;
+                        if ((Number(c.fullscreen) || 0) > 0 && c.workspace && c.workspace.id !== undefined) {
+                            fsByWs[String(c.workspace.id)] = true;
                         }
                     }
-                    root.activeWorkspaceByMonitor = map;
-                    root.recomputeFullscreenMonitors();
-                } catch (e) {}
-            }
-        }
-    }
 
-    Process {
-        id: clientsScanProc
-        command: ["hyprctl", "clients", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const parsed = JSON.parse(this.text || "[]");
-                    parsed.sort((a, b) => (a.focusHistoryID ?? 999) - (b.focusHistoryID ?? 999));
-                    root.clients = parsed;
-                    root.recomputeFullscreenMonitors();
-                } catch (e) {
-                    root.clients = [];
-                    root.recomputeFullscreenMonitors();
-                }
+                    const wsMap = {};
+                    const nextFs = {};
+                    const nextSpec = {};
+                    for (let j = 0; j < mons.length; ++j) {
+                        const m = mons[j];
+                        if (!m || !m.name) continue;
+                        const specId = (m.specialWorkspace && m.specialWorkspace.id !== undefined)
+                            ? Number(m.specialWorkspace.id)
+                            : 0;
+                        const baseWsId = (m.activeWorkspace && m.activeWorkspace.id !== undefined)
+                            ? Number(m.activeWorkspace.id)
+                            : 0;
+
+                        wsMap[m.name] = (specId !== 0) ? specId : baseWsId;
+                        if (specId !== 0) {
+                            nextSpec[m.name] = true;
+                        }
+                        if (fsByWs[String(baseWsId)] || (specId !== 0 && fsByWs[String(specId)])) {
+                            nextFs[m.name] = true;
+                        }
+                    }
+
+                    root.clients = parsedClients;
+                    root.activeWorkspaceByMonitor = wsMap;
+                    root.specialMonitorIds = nextSpec;
+                    root.fullscreenMonitorIds = nextFs;
+                } catch (e) {}
             }
         }
     }

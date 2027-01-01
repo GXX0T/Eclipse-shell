@@ -21,7 +21,7 @@ Singleton {
     readonly property bool isBeta: true
     readonly property string publicBetaNumber: "PB1"
 
-    readonly property string baseBuildDate: "010127"
+    readonly property string baseBuildDate: "010127.01"
     readonly property string buildNumber: baseBuildDate + (isBeta ? "-" + publicBetaNumber : "")
 
     readonly property string shellEngine: "Quickshell"
