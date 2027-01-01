@@ -28,6 +28,10 @@ Scope {
         readonly property bool isOpen: Properties.commandCenterOpen
         readonly property bool isExpanded: Properties.commandCenterExpanded
         readonly property bool isDragging: Properties.commandCenterDragging
+        readonly property bool isFullscreen: WindowService.isScreenFullscreen(barWindow.screen)
+        property real fullscreenPeekProgress: 0.0
+        property bool fullscreenPeekDragging: false
+        readonly property bool fullscreenPeekActive: isFullscreen && !shadeActive && (fullscreenPeekProgress > 0.005 || fullscreenPeekDragging)
 
         // Progress through the closed, controls, and expanded stages.
 
@@ -35,6 +39,51 @@ Scope {
         property bool edgePulling: false
         property bool isRightEdgePull: false
         property bool animatingForward: true
+
+        NumberAnimation {
+            id: peekAnim
+            target: barWindow
+            property: "fullscreenPeekProgress"
+        }
+
+        function setFullscreenPeek(show) {
+            if (show) {
+                peekAutoHideTimer.restart();
+            } else {
+                peekAutoHideTimer.stop();
+            }
+            peekAnim.stop();
+            peekAnim.duration = show
+                ? Animations.expressiveDefaultSpatialDuration
+                : Animations.expressiveFastEffectsDuration;
+            peekAnim.easing.type = show ? Easing.BezierSpline : Easing.OutCubic;
+            if (show) {
+                peekAnim.easing.bezierCurve = Animations.expressiveDefaultSpatialCurve;
+            }
+            peekAnim.from = Math.max(0.0, Math.min(1.0, barWindow.fullscreenPeekProgress));
+            peekAnim.to = show ? 1.0 : 0.0;
+            peekAnim.restart();
+        }
+
+        Timer {
+            id: peekAutoHideTimer
+            interval: 3500
+            repeat: false
+            onTriggered: {
+                if (!barWindow.fullscreenPeekDragging && !barWindow.isOpen) {
+                    barWindow.setFullscreenPeek(false);
+                }
+            }
+        }
+
+        onIsFullscreenChanged: {
+            if (!isFullscreen) {
+                peekAutoHideTimer.stop();
+                peekAnim.stop();
+                fullscreenPeekDragging = false;
+                fullscreenPeekProgress = 0.0;
+            }
+        }
 
         readonly property bool directNotifMode: isRightEdgePull || Properties.commandCenterDirectNotifications
         readonly property real targetStage: !isOpen ? 0.0 : ((isExpanded && !directNotifMode) ? 2.0 : 1.0)
@@ -47,6 +96,9 @@ Scope {
             onFinished: {
                 if (!barWindow.isOpen && barWindow.animatedStage <= 0.001) {
                     Properties.commandCenterDirectNotifications = false;
+                    if (barWindow.isFullscreen && barWindow.fullscreenPeekProgress > 0.001) {
+                        barWindow.setFullscreenPeek(false);
+                    }
                 }
             }
         }
@@ -108,13 +160,20 @@ Scope {
 
         Connections {
             target: Hyprland
-            function onFocusedWorkspaceChanged() {
+            function resetBarGestures() {
                 if (Properties.commandCenterOpen || Properties.commandCenterDragging) {
                     Properties.commandCenterDragging = false;
                     Properties.commandCenterDragProgress = 0.0;
                     Properties.commandCenterExpanded = false;
                     Properties.commandCenterOpen = false;
                 }
+                peekAutoHideTimer.stop();
+                peekAnim.stop();
+                barWindow.fullscreenPeekDragging = false;
+                barWindow.fullscreenPeekProgress = 0.0;
+            }
+            function onFocusedWorkspaceChanged() {
+                resetBarGestures();
             }
             function onRawEvent(event) {
                 if (
@@ -123,12 +182,7 @@ Scope {
                     event.name === "activespecial" ||
                     event.name === "focusedmon"
                 ) {
-                    if (Properties.commandCenterOpen || Properties.commandCenterDragging) {
-                        Properties.commandCenterDragging = false;
-                        Properties.commandCenterDragProgress = 0.0;
-                        Properties.commandCenterExpanded = false;
-                        Properties.commandCenterOpen = false;
-                    }
+                    resetBarGestures();
                 }
             }
         }
@@ -160,11 +214,11 @@ Scope {
         }
 
         implicitHeight: screen ? screen.height : 1080
-        exclusiveZone: Properties.barHeight
+        exclusiveZone: isFullscreen ? 0 : Properties.barHeight
         color: "transparent"
 
         WlrLayershell.namespace: "quickshell:bar"
-        WlrLayershell.layer: shadeActive ? WlrLayer.Overlay : WlrLayer.Top
+        WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.exclusionMode: ExclusionMode.Auto
         WlrLayershell.keyboardFocus: isOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
@@ -179,7 +233,16 @@ Scope {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: barWindow.shadeActive ? parent.height : topBarStrip.height
+            height: {
+                if (barWindow.shadeActive) return parent.height;
+                if (barWindow.isFullscreen) {
+                    return Math.max(
+                        Math.round(10 * Properties.displayScale),
+                        Math.round(fullscreenPeekStrip.stripHeight * barWindow.fullscreenPeekProgress)
+                    );
+                }
+                return topBarStrip.height;
+            }
         }
 
         mask: Region {
@@ -195,7 +258,7 @@ Scope {
             onPressed: Properties.commandCenterOpen = false
         }
 
-        // Full-width top bar strip.
+        // Full-width top bar strip (morphs seamlessly from FullscreenPeekStrip when shadeActive in fullscreen)
 
         Rectangle {
             id: topBarStrip
@@ -207,6 +270,7 @@ Scope {
             height: Properties.barHeight
             color: barWindow.surfaceFillColor
             clip: true
+            visible: !barWindow.isFullscreen
 
             Behavior on color {
                 enabled: !Properties.brightnessAdjusting
@@ -232,9 +296,9 @@ Scope {
                 Item {
                     id: barWidgetsRow
                     anchors.fill: parent
-                    opacity: Math.max(0.0, 1.0 - barWindow.shadeProgress * 1.35)
-                    visible: opacity > 0.005 || barWindow.isDragging
-                    enabled: !barWindow.shadeActive || barWindow.isDragging
+                    opacity: barWindow.isFullscreen ? 0.0 : Math.max(0.0, 1.0 - barWindow.shadeProgress * 1.35)
+                    visible: !barWindow.isFullscreen && (opacity > 0.005 || barWindow.isDragging)
+                    enabled: !barWindow.isFullscreen && (!barWindow.shadeActive || barWindow.isDragging)
 
                     RowLayout {
                         anchors.left: parent.left
@@ -360,7 +424,7 @@ Scope {
                     anchors.fill: barWidgetsRow
                     source: barWidgetsBlurSrc
                     opacity: barWidgetsRow.opacity
-                    visible: barWindow.shadeActive && !Properties.brightnessAdjusting && opacity > 0.005
+                    visible: !barWindow.isFullscreen && barWindow.shadeActive && !Properties.brightnessAdjusting && opacity > 0.005
                     blurEnabled: true
                     blur: Math.min(1.0, barWindow.shadeProgress * 1.2)
                     blurMax: 32
@@ -379,6 +443,81 @@ Scope {
                 visible: opacity > 0.01
             }
         }
+
+        FullscreenPeekStrip {
+            id: fullscreenPeekStrip
+            anchors.left: parent.left
+            anchors.right: parent.right
+            y: 0
+            readonly property real effectivePeek: Math.max(0.0, Math.min(1.0, barWindow.fullscreenPeekProgress))
+            transform: Translate {
+                y: -fullscreenPeekStrip.stripHeight * (1.0 - fullscreenPeekStrip.effectivePeek)
+            }
+            peekProgress: effectivePeek
+            contentOpacity: Math.max(0.0, 1.0 - barWindow.shadeProgress * 2.5)
+            activeAppLabel: WellbeingService.currentApp || ""
+            visible: barWindow.isFullscreen && (barWindow.fullscreenPeekProgress > 0.005 || barWindow.shadeActive)
+
+            onPullDownStarted: (startY, isRightButton) => {
+                peekAutoHideTimer.stop();
+                barWindow.fullscreenPeekProgress = 1.0;
+                barWindow.isRightEdgePull = isRightButton;
+                Properties.commandCenterDirectNotifications = isRightButton;
+                barWindow.edgePulling = !isRightButton;
+                Properties.commandCenterDragProgress = 0.01;
+                Properties.commandCenterDragging = true;
+            }
+            onPullDownMoved: (dy) => {
+                const travel = barWindow.isRightEdgePull
+                    ? Math.max(180, commandCenter.stage2Height - Properties.barHeight)
+                    : barWindow.stage1TravelPx;
+                Properties.commandCenterDragProgress = Math.max(0.0, Math.min(1.0, dy / travel));
+            }
+            onPullDownReleased: {
+                const finalStage = Properties.commandCenterDragProgress;
+                const shouldOpen = (finalStage > 0.15);
+                const wasRight = barWindow.isRightEdgePull;
+                barWindow.isRightEdgePull = false;
+                barWindow.edgePulling = false;
+                if (shouldOpen && wasRight) {
+                    Properties.commandCenterDirectNotifications = true;
+                    Properties.commandCenterExpanded = true;
+                    Properties.commandCenterOpen = true;
+                } else {
+                    Properties.commandCenterExpanded = false;
+                    Properties.commandCenterOpen = shouldOpen;
+                    if (!shouldOpen) {
+                        Properties.commandCenterDirectNotifications = false;
+                    }
+                }
+                Properties.commandCenterDragging = false;
+                Properties.commandCenterDragProgress = 0.0;
+                if (!shouldOpen && barWindow.isFullscreen && barWindow.fullscreenPeekProgress > 0.001) {
+                    barWindow.setFullscreenPeek(false);
+                }
+            }
+            onPullDownCanceled: {
+                barWindow.isRightEdgePull = false;
+                barWindow.edgePulling = false;
+                Properties.commandCenterDragging = false;
+                Properties.commandCenterDragProgress = 0.0;
+                Properties.commandCenterDirectNotifications = false;
+                if (barWindow.isFullscreen && barWindow.fullscreenPeekProgress > 0.001) {
+                    barWindow.setFullscreenPeek(false);
+                }
+            }
+        }
+
+        CommandCenterHeader {
+            anchors.verticalCenter: fullscreenPeekStrip.verticalCenter
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.max(240, commandCenter.notchWidth - ((Properties.unionMargin + Properties.unionPadding) * 2))
+            expanded: false
+            expandProgress: 0.0
+            opacity: Math.max(0.0, (barWindow.shadeProgress - 0.15) / 0.55) * (Properties.brightnessAdjusting ? 0.0 : 1.0)
+            visible: barWindow.isFullscreen && opacity > 0.01
+        }
+
         // 2. Centered Lively Notch Body
 
         Rectangle {
@@ -497,6 +636,7 @@ Scope {
             radius: Properties.cornerRadius
             color: barWindow.surfaceFillColor
             opacity: Properties.brightnessAdjusting ? 0.0 : 1.0
+            visible: !barWindow.isFullscreen
             corner: "topLeft"
         }
 
@@ -506,6 +646,7 @@ Scope {
             radius: Properties.cornerRadius
             color: barWindow.surfaceFillColor
             opacity: Properties.brightnessAdjusting ? 0.0 : 1.0
+            visible: !barWindow.isFullscreen
             corner: "topRight"
         }
         // Top-edge gesture, capped at Stage 1.
@@ -514,27 +655,55 @@ Scope {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: Math.round(10 * Properties.displayScale)
+            height: barWindow.fullscreenPeekActive
+                ? fullscreenPeekStrip.stripHeight
+                : Math.round((barWindow.isFullscreen ? 14 : 10) * Properties.displayScale)
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             property real startY: 0
+            property bool pullingPeekOnly: false
             onPressed: (mouse) => {
                 const isRight = mouse.button === Qt.RightButton;
+                startY = mouse.y;
+                if (barWindow.isFullscreen && barWindow.fullscreenPeekProgress < 0.5 && !barWindow.isOpen) {
+                    pullingPeekOnly = true;
+                    peekAutoHideTimer.stop();
+                    peekAnim.stop();
+                    barWindow.fullscreenPeekDragging = true;
+                    return;
+                }
+                pullingPeekOnly = false;
+                barWindow.fullscreenPeekDragging = false;
+                if (barWindow.isFullscreen && barWindow.fullscreenPeekProgress > 0.005) {
+                    barWindow.fullscreenPeekProgress = 1.0;
+                } else {
+                    barWindow.fullscreenPeekProgress = 0.0;
+                }
+                peekAutoHideTimer.stop();
                 barWindow.isRightEdgePull = isRight;
                 Properties.commandCenterDirectNotifications = isRight;
                 barWindow.edgePulling = !isRight;
-                startY = mouse.y;
                 Properties.commandCenterDragProgress = 0.01;
                 Properties.commandCenterDragging = true;
             }
             onPositionChanged: (mouse) => {
                 if (!pressed) return;
                 const dy = Math.max(0, mouse.y - startY);
+                if (pullingPeekOnly) {
+                    barWindow.fullscreenPeekProgress = Math.max(0.0, Math.min(1.0, dy / fullscreenPeekStrip.stripHeight));
+                    return;
+                }
                 const travel = barWindow.isRightEdgePull
                     ? Math.max(180, commandCenter.stage2Height - Properties.barHeight)
                     : barWindow.stage1TravelPx;
                 Properties.commandCenterDragProgress = Math.max(0.0, Math.min(1.0, dy / travel));
             }
             onReleased: {
+                if (pullingPeekOnly) {
+                    pullingPeekOnly = false;
+                    barWindow.fullscreenPeekDragging = false;
+                    barWindow.setFullscreenPeek(barWindow.fullscreenPeekProgress > 0.25);
+                    return;
+                }
                 const finalStage = Properties.commandCenterDragProgress;
                 const shouldOpen = (finalStage > 0.15);
                 const wasRight = barWindow.isRightEdgePull;
@@ -554,6 +723,12 @@ Scope {
                 Properties.commandCenterDragProgress = 0.0;
             }
             onCanceled: {
+                if (pullingPeekOnly) {
+                    pullingPeekOnly = false;
+                    barWindow.fullscreenPeekDragging = false;
+                    barWindow.setFullscreenPeek(false);
+                    return;
+                }
                 barWindow.isRightEdgePull = false;
                 barWindow.edgePulling = false;
                 Properties.commandCenterDragging = false;
@@ -566,6 +741,7 @@ Scope {
     PanelWindow {
         id: bottomCornersWindow
         screen: barWindow.screen
+        visible: !barWindow.isFullscreen
         anchors {
             bottom: true
             left: true

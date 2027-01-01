@@ -15,9 +15,6 @@ Singleton {
     property string detectedGameName: ""
     property bool appliedPerfState: false
 
-    // Saved Hyprland option values so turning Game Mode off restores your exact setup
-    property var _savedOptions: null
-
     property bool autoEnable: (Config.adapter && Config.adapter.gameAutoEnable !== undefined)
         ? Config.adapter.gameAutoEnable
         : true
@@ -242,6 +239,7 @@ Singleton {
     onAutoDetectedChanged: syncPerformanceState()
 
     Component.onCompleted: {
+        if (!active) restoreHyprlandOptions();
         checkNow();
         syncPerformanceState();
     }
@@ -264,20 +262,20 @@ Singleton {
 
     function applyGameHyprlandOptions() {
         if (!root.active) return;
-        const luaCode =
-            "hl.config({" +
+        const luaFn =
+            "function() hl.config({" +
             "animations = { enabled = false }," +
             "decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } }," +
             "general = { gaps_in = 0, gaps_out = 0, border_size = 0 }," +
             "misc = { vrr = 2 }" +
-            "})";
+            "}) end";
         Quickshell.execDetached([
             "sh", "-c",
-            "hyprctl eval \"$1\" >/dev/null 2>&1 || hyprctl --batch " +
-            "'keyword animations:enabled 0;keyword decoration:blur:enabled 0;keyword decoration:shadow:enabled 0;" +
-            "keyword general:gaps_in 0;keyword general:gaps_out 0;keyword general:border_size 0;" +
-            "keyword decoration:rounding 0;keyword misc:vrr 2' >/dev/null 2>&1",
-            "sh", luaCode
+            "hyprctl dispatch \"$1\" >/dev/null 2>&1 || hyprctl --batch " +
+            "'keyword animations:enabled 0 ; keyword decoration:blur:enabled 0 ; keyword decoration:shadow:enabled 0 ; " +
+            "keyword general:gaps_in 0 ; keyword general:gaps_out 0 ; keyword general:border_size 0 ; " +
+            "keyword decoration:rounding 0 ; keyword misc:vrr 2' >/dev/null 2>&1",
+            "sh", luaFn
         ]);
     }
 
@@ -302,7 +300,6 @@ Singleton {
         }
     }
 
-    // Fallback poll in case a game launches without firing a window focus transition
     Timer {
         interval: root.active ? 8000 : 4000
         running: root.autoEnable
@@ -313,72 +310,40 @@ Singleton {
     }
 
     Process {
-        id: snapshotProc
-        command: [
-            "python3", "-c",
-            "import json, subprocess\n" +
-            "def get_opt(name, key='int'):\n" +
-            "    try:\n" +
-            "        raw = subprocess.check_output(['hyprctl', '-j', 'getoption', name], text=True, stderr=subprocess.DEVNULL)\n" +
-            "        obj = json.loads(raw)\n" +
-            "        return obj.get(key, obj.get('custom', 0))\n" +
-            "    except Exception:\n" +
-            "        return 0\n" +
-            "print(json.dumps({\n" +
-            "    'anim': get_opt('animations:enabled'),\n" +
-            "    'blur': get_opt('decoration:blur:enabled'),\n" +
-            "    'shadow': get_opt('decoration:shadow:enabled'),\n" +
-            "    'gapsIn': str(get_opt('general:gaps_in', 'custom')).split()[0],\n" +
-            "    'gapsOut': str(get_opt('general:gaps_out', 'custom')).split()[0],\n" +
-            "    'border': get_opt('general:border_size'),\n" +
-            "    'rounding': get_opt('decoration:rounding'),\n" +
-            "    'vrr': get_opt('misc:vrr'),\n" +
-            "}))\n"
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root._savedOptions = JSON.parse(this.text || "{}");
-                } catch (e) {
-                    root._savedOptions = null;
-                }
-                if (root.active) {
-                    root.applyGameHyprlandOptions();
-                }
-            }
-        }
-    }
-
-    Process {
         id: detectProc
         command: [
             "python3", "-c",
             "import json, re, subprocess, sys\n" +
-            "registered = {x.strip().lower() for x in sys.argv[1:] if x.strip()}\n" +
-            "GENERIC_RE = re.compile(r'(steam_app_\\d+|gamescope|wine|proton|lutris|heroic)', re.I)\n" +
-            "NON_GAMES = {'firefox', 'zen', 'chromium', 'chrome', 'brave', 'mpv', 'vlc', 'kitty', 'alacritty', 'foot', 'wezterm'}\n" +
+            "registered = set()\n" +
+            "for value in sys.argv[1:]:\n" +
+            "    value = value.strip().lower()\n" +
+            "    if not value: continue\n" +
+            "    clean = re.sub(r'\\.desktop$', '', value)\n" +
+            "    registered.update((value, clean, clean.rsplit('.', 1)[-1]))\n" +
+            "RUNTIME_RE = re.compile(r'(steam_app_\\d+|gamescope|wine|proton|lutris|heroic|prismlauncher|sober|retroarch|rpcs3|dolphin-emu|yuzu|ryujinx|cemu)', re.I)\n" +
             "found = ''\n" +
             "try:\n" +
             "    clients = json.loads(subprocess.check_output(['hyprctl', '-j', 'clients'], text=True, stderr=subprocess.DEVNULL))\n" +
             "    for c in clients:\n" +
+            "        if not c.get('mapped', False): continue\n" +
             "        cls = (c.get('class') or '').strip()\n" +
             "        init = (c.get('initialClass') or '').strip()\n" +
             "        title = (c.get('title') or '').strip()\n" +
-            "        fs = int(c.get('fullscreen') or 0) > 0\n" +
+            "        if not cls and not init: continue\n" +
             "        if cls.lower() in registered or init.lower() in registered:\n" +
             "            found = title or cls\n" +
             "            break\n" +
-            "        if GENERIC_RE.search(cls) or GENERIC_RE.search(init):\n" +
-            "            found = title or cls\n" +
-            "            break\n" +
-            "        if fs and cls.lower() not in NON_GAMES:\n" +
+            "        if RUNTIME_RE.search(cls) or RUNTIME_RE.search(init):\n" +
             "            found = title or cls\n" +
             "            break\n" +
             "except Exception:\n" +
             "    pass\n" +
             "print(found)\n"
         ].concat(
-            root.registeredGames.map(g => String(g.id || "").replace(/\.desktop$/i, ""))
+            root.registeredGames.reduce((values, game) => {
+                values.push(String(game.id || ""), String(game.name || ""));
+                return values;
+            }, [])
         )
         stdout: StdioCollector {
             onStreamFinished: {

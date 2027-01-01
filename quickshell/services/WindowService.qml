@@ -10,6 +10,13 @@ Singleton {
 
     property var clients: []
     property string pendingFocusAddress: ""
+    property var activeWorkspaceByMonitor: ({})
+    property var fullscreenMonitorIds: ({})
+
+    function isScreenFullscreen(screen) {
+        if (!screen || !screen.name) return false;
+        return Boolean(fullscreenMonitorIds[screen.name]);
+    }
 
     // 1-frame timer so Wayland commits WlrKeyboardFocus.None before Hyprland processes focuswindow
     Timer {
@@ -29,8 +36,55 @@ Singleton {
 
 
     function refresh() {
+        monitorsScanProc.running = false;
+        monitorsScanProc.running = true;
         clientsScanProc.running = false;
         clientsScanProc.running = true;
+    }
+
+    function recomputeFullscreenMonitors() {
+        const wsMap = root.activeWorkspaceByMonitor || {};
+        const monNames = Object.keys(wsMap);
+        const fsByWs = {};
+        const list = root.clients || [];
+
+        for (let i = 0; i < list.length; ++i) {
+            const c = list[i];
+            if (!c || !c.mapped) continue;
+            if ((Number(c.fullscreen) || 0) > 0 && c.workspace && c.workspace.id !== undefined) {
+                fsByWs[String(c.workspace.id)] = true;
+            }
+        }
+
+        const nextFs = {};
+        for (let j = 0; j < monNames.length; ++j) {
+            const mName = monNames[j];
+            const wsId = String(wsMap[mName]);
+            if (fsByWs[wsId]) {
+                nextFs[mName] = true;
+            }
+        }
+        root.fullscreenMonitorIds = nextFs;
+    }
+
+    Process {
+        id: monitorsScanProc
+        command: ["hyprctl", "monitors", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const mons = JSON.parse(this.text || "[]");
+                    const map = {};
+                    for (let i = 0; i < mons.length; ++i) {
+                        if (mons[i] && mons[i].name && mons[i].activeWorkspace) {
+                            map[mons[i].name] = mons[i].activeWorkspace.id;
+                        }
+                    }
+                    root.activeWorkspaceByMonitor = map;
+                    root.recomputeFullscreenMonitors();
+                } catch (e) {}
+            }
+        }
     }
 
     Process {
@@ -42,8 +96,10 @@ Singleton {
                     const parsed = JSON.parse(this.text || "[]");
                     parsed.sort((a, b) => (a.focusHistoryID ?? 999) - (b.focusHistoryID ?? 999));
                     root.clients = parsed;
+                    root.recomputeFullscreenMonitors();
                 } catch (e) {
                     root.clients = [];
+                    root.recomputeFullscreenMonitors();
                 }
             }
         }
@@ -116,6 +172,22 @@ Singleton {
         target: Hyprland
         function onActiveToplevelChanged() {
             root.refresh();
+        }
+        function onFocusedWorkspaceChanged() {
+            root.refresh();
+        }
+        function onRawEvent(event) {
+            const n = event.name;
+            if (n === "fullscreen" ||
+                n === "workspace" ||
+                n === "workspacev2" ||
+                n === "activespecial" ||
+                n === "focusedmon" ||
+                n === "openwindow" ||
+                n === "closewindow" ||
+                n === "movewindow") {
+                root.refresh();
+            }
         }
     }
 

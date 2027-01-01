@@ -13,3 +13,4 @@ ScreenRecordPill 1.0 ScreenRecordPill.qml
 Battery 1.0 Battery.qml
 NotificationsChip 1.0 NotificationsChip.qml
 PrivacyChip 1.0 PrivacyChip.qml
+FullscreenPeekStrip 1.0 FullscreenPeekStrip.qml

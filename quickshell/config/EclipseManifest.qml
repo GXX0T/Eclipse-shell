@@ -11,15 +11,17 @@ Singleton {
     readonly property string codename: "Almond"
 
     readonly property string releaseSummary: "Public Beta 1"
-    readonly property var releaseNotes: [
-        "Open Public Beta testing; report any bug in Settings > System > Report a bug",
-        "Happy new year!"
+        readonly property var releaseNotes: [
+        "Public Beta - submit feedback via Settings > System > Report a bug",
+        "Fullscreen top-edge swipe gesture to peek status info and pull down Command Center",
+        "Game Mode stability, detection, and performance optimization fixes",
+        "Happy New Year!"
     ]
 
     readonly property bool isBeta: true
     readonly property string publicBetaNumber: "PB1"
 
-    readonly property string baseBuildDate: "122926.07"
+    readonly property string baseBuildDate: "010127"
     readonly property string buildNumber: baseBuildDate + (isBeta ? "-" + publicBetaNumber : "")
 
     readonly property string shellEngine: "Quickshell"
