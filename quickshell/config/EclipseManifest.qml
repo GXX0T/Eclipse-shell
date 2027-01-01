@@ -15,13 +15,14 @@ Singleton {
         "Public Beta - submit feedback via Settings > System > Report a bug",
         "Fullscreen top-edge swipe gesture to peek status info and pull down Command Center",
         "Game Mode stability, detection, and performance optimization fixes",
+        "Bundled notifications by app and a dedicated Silent section to reduce clutter",
         "Happy New Year!"
     ]
 
     readonly property bool isBeta: true
     readonly property string publicBetaNumber: "PB1"
 
-    readonly property string baseBuildDate: "010127.01"
+    readonly property string baseBuildDate: "010127.02"
     readonly property string buildNumber: baseBuildDate + (isBeta ? "-" + publicBetaNumber : "")
 
     readonly property string shellEngine: "Quickshell"

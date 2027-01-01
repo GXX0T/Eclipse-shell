@@ -236,6 +236,19 @@ Singleton {
     property var lockNotifications: []
     property var shadeNotifications: []
     property var snoozedNotifications: []
+    property int _nextNotifId: 10000
+    property double nowMs: Date.now()
+
+    function refreshClock() {
+        nowMs = Date.now();
+    }
+
+    Timer {
+        interval: 30000
+        running: true
+        repeat: true
+        onTriggered: root.nowMs = Date.now()
+    }
 
     onPopupsSuppressedChanged: {
         if (popupsSuppressed) {
@@ -430,6 +443,10 @@ Singleton {
                             raw: null
                         }));
                         history = restored;
+                        for (let i = 0; i < restored.length; ++i) {
+                            const id = Number(restored[i].id);
+                            if (Number.isFinite(id) && id >= root._nextNotifId) root._nextNotifId = id + 1;
+                        }
                     }
                 }
             } catch (e) {}
@@ -559,6 +576,16 @@ Singleton {
         }
         return Qt.resolvedUrl(Quickshell.shellDir + "/icons/" + ("notifications_fill_24dp.svg"));
     }
+    function isScreenshotNotification(item) {
+        if (!item) return false;
+        const hay = (
+            (item.appName || "") + " " +
+            (item.desktopEntry || "") + " " +
+            (item.summary || "") + " " +
+            (item.body || "")
+        ).toLowerCase();
+        return hay.includes("screenshot") || hay.includes("hyprshot") || hay.includes("grim") || hay.includes("flameshot") || hay.includes("spectacle");
+    }
 
     Timer {
         id: bootGraceTimer
@@ -575,8 +602,7 @@ Singleton {
         imageSupported: true
         persistenceSupported: true
         inlineReplySupported: true
-        onNotification: (notification) => {
-            notification.tracked = true;
+        function pushNotificationEntry(notification, isUpdate) {
             const rawActions = notification.actions ?? [];
             let defaultAct = null;
             const buttonActs = [];
@@ -591,8 +617,7 @@ Singleton {
             if (!defaultAct && buttonActs.length === 1 && !notification.hasInlineReply) {
                 defaultAct = buttonActs[0];
             }
-            const hints = notification.hints ?? {}
-            ;
+            const hints = notification.hints ?? {};
             let rawImg = notification.image || hints["image-path"] || hints["image_path"] || "";
             let rawAppIcon = notification.appIcon || "";
             const isIconPath = rawImg !== "" && (
@@ -607,8 +632,9 @@ Singleton {
                 rawImg = "";
             }
             const nowMs = Date.now();
+            const assignedId = root._nextNotifId++;
             const entry = {
-                id: notification.id,
+                id: assignedId,
                 appName: notification.appName || "App",
                 desktopEntry: notification.desktopEntry || hints["desktop-entry"] || "",
                 summary: notification.summary || "",
@@ -632,7 +658,9 @@ Singleton {
                 if (nextHistory.length > root.maxHistory) {
                     const dropped = nextHistory.slice(root.maxHistory);
                     for (let i = 0; i < dropped.length; ++i) {
-                        if (dropped[i].raw) dropped[i].raw.tracked = false;
+                        if (dropped[i].raw && dropped[i].raw !== notification) {
+                            dropped[i].raw.tracked = false;
+                        }
                     }
                 }
                 root.history = nextHistory.slice(0, root.maxHistory);
@@ -641,27 +669,50 @@ Singleton {
             const appAllowed = root.isAppNotificationAllowed(entry.appName, entry.desktopEntry);
             const popupAllowed = root.isAppPopupAllowed(entry.appName, entry.desktopEntry);
             const lockAllowed = root.isAppLockScreenAllowed(entry.appName, entry.desktopEntry);
+            const isLowUrgency = (notification.urgency === NotificationUrgency.Low || Number(notification.urgency) === 0);
+            entry.isSilent = isLowUrgency || !popupAllowed || Boolean(notification.resident) || root.isScreenshotNotification(entry);
             if (!root.serverBooting && appAllowed) {
-                if (lockAllowed && !root.gameModeMuted) {
+                if (lockAllowed && !root.gameModeMuted && !entry.isSilent) {
                     root.lockNotifications = [entry, ...root.lockNotifications];
                 }
                 if (!root.gameModeMuted) {
                     root.shadeNotifications = [entry, ...root.shadeNotifications];
                 }
-                if (!root.popupsSuppressed && popupAllowed) {
-                    root.activeToasts = [entry, ...root.activeToasts];
+                if (!root.popupsSuppressed && popupAllowed && !entry.isSilent) {
+                    const filteredToasts = isUpdate
+                        ? root.activeToasts.filter(t => t.raw !== notification)
+                        : root.activeToasts;
+                    root.activeToasts = [entry, ...filteredToasts];
                     if (!hints["suppress-sound"]) {
-                        root.playNotificationSound(notification.id);
+                        root.playNotificationSound(assignedId);
                     }
                 }
             }
-            notification.closed.connect(() => {
-                root.dismissToast(notification.id);
-                root.markHistoryExpired(notification.id);
-                root.snoozedNotifications = root.snoozedNotifications.filter(s => s.entry.id !== notification.id);
-                root.shadeNotifications = root.shadeNotifications.filter(n => n.id !== notification.id);
-                root.lockNotifications = root.lockNotifications.filter(n => n.id !== notification.id);
+        }
+        onNotification: (notification) => {
+            notification.tracked = true;
+            pushNotificationEntry(notification, false);
+
+            notification.closed.connect((reason) => {
+                root.activeToasts = root.activeToasts.filter(t => t.raw !== notification);
+                root.lockNotifications = root.lockNotifications.filter(n => n.raw !== notification);
+                root.markHistoryExpiredByRaw(notification);
             });
+
+            let updateScheduled = false;
+            function scheduleReplacementPush() {
+                if (updateScheduled) return;
+                updateScheduled = true;
+                Qt.callLater(() => {
+                    updateScheduled = false;
+                    if (notification.tracked) {
+                        pushNotificationEntry(notification, true);
+                    }
+                });
+            }
+
+            notification.summaryChanged.connect(scheduleReplacementPush);
+            notification.bodyChanged.connect(scheduleReplacementPush);
         }
     }
     function dismissToast(id) {
@@ -670,9 +721,19 @@ Singleton {
     function markHistoryExpired(id) {
         for (let i = 0; i < history.length; ++i) {
             if (history[i].id === id) {
-                history[i].expired = true;
+                history[i] = Object.assign({}, history[i], { expired: true });
             }
         }
+        scheduleHistorySave();
+    }
+    function markHistoryExpiredByRaw(raw) {
+        let changed = false;
+        history = history.map(item => {
+            if (item.raw !== raw || item.expired) return item;
+            changed = true;
+            return Object.assign({}, item, { expired: true });
+        });
+        if (changed) scheduleHistorySave();
     }
     function dismissFromShade(id) {
         const target = shadeNotifications.find(n => n.id === id);
@@ -684,6 +745,22 @@ Singleton {
         shadeNotifications = shadeNotifications.filter(n => n.id !== id);
         lockNotifications = lockNotifications.filter(n => n.id !== id);
     }
+    function dismissGroupFromShade(groupItems) {
+        if (!Array.isArray(groupItems) || groupItems.length === 0) return;
+        const idSet = {};
+        for (let i = 0; i < groupItems.length; ++i) {
+            const item = groupItems[i];
+            if (!item) continue;
+            idSet[item.id] = true;
+            if (item.raw && typeof item.raw.dismiss === "function") {
+                try { item.raw.dismiss(); } catch (e) {}
+            }
+            markHistoryExpired(item.id);
+        }
+        activeToasts = activeToasts.filter(n => !idSet[n.id]);
+        shadeNotifications = shadeNotifications.filter(n => !idSet[n.id]);
+        lockNotifications = lockNotifications.filter(n => !idSet[n.id]);
+    }
     function clearShade() {
         for (let i = 0; i < shadeNotifications.length; ++i) {
             const item = shadeNotifications[i];
@@ -694,6 +771,18 @@ Singleton {
         activeToasts = [];
         shadeNotifications = [];
         lockNotifications = [];
+    }
+    function clearSilentShade() {
+        const silentList = shadeNotifications.filter(n => n && n.isSilent);
+        for (let i = 0; i < silentList.length; ++i) {
+            const item = silentList[i];
+            if (item && item.raw && typeof item.raw.dismiss === "function") {
+                try { item.raw.dismiss(); } catch (e) {}
+            }
+            markHistoryExpired(item.id);
+        }
+        shadeNotifications = shadeNotifications.filter(n => !n || !n.isSilent);
+        lockNotifications = lockNotifications.filter(n => !n || !n.isSilent);
     }
     function dismissNotification(id) {
         dismissFromShade(id);

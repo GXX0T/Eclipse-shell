@@ -9,7 +9,7 @@ import "../services"
 Item {
     id: root
 
-    readonly property var rawNotifs: NotificationService.shadeNotifications
+    readonly property var rawNotifs: (NotificationService.shadeNotifications || []).filter(n => n && !n.isSilent)
     readonly property bool dnd: NotificationService.dndEnabled
 
     // Stack notifications by sender app (preserving most-recent order)

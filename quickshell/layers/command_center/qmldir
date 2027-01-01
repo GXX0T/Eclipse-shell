@@ -11,3 +11,4 @@ QuickTileRow 1.0 QuickTileRow.qml
 ShadeNotifications 1.0 ShadeNotifications.qml
 QuickIconTileComponent 1.0 components/QuickIconTileComponent.qml
 QuickTileComponent 1.0 components/QuickTileComponent.qml
+NotificationBundleCard 1.0 components/NotificationBundleCard.qml

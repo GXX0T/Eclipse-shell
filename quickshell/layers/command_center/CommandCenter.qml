@@ -218,6 +218,7 @@ Item {
         anchors.topMargin: Properties.barHeight + root.uniformMargin
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.slimNotchWidth
+        height: Math.max(0, (root.contentHeight * root.shadeProgress) - Properties.barHeight - root.uniformMargin)
         spacing: root.uniformMargin
 
         opacity: Math.max(0.0, (root.expandProgress - 0.35) / 0.65)
@@ -266,12 +267,14 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true
+            Layout.fillHeight: true
             implicitHeight: Math.round((500 - 90 * stage2Col.mediaExpandAnim) * Properties.displayScale)
             topLeftRadius: Properties.sys.shape.extraLarge
             topRightRadius: Properties.sys.shape.extraLarge
             bottomLeftRadius: Math.round(32 * Math.min(1.0, root.shadeProgress * 2.0))
             bottomRightRadius: Math.round(32 * Math.min(1.0, root.shadeProgress * 2.0))
             color: Qt.alpha(Colors.surfaceContainerLow, Properties.transparency)
+            clip: true
 
             ShadeNotifications {
                 anchors.fill: parent

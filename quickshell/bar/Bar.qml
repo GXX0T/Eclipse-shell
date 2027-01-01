@@ -32,6 +32,8 @@ Scope {
         property bool isFullscreen: false
         readonly property bool isSpecialOpen: WindowService.isScreenSpecialOpen(barWindow.screen)
 
+        Component.onCompleted: isFullscreen = rawFullscreen
+
         onRawFullscreenChanged: {
             if (rawFullscreen) {
                 unfullscreenHoldTimer.stop();
@@ -58,6 +60,8 @@ Scope {
         // Progress through the closed, controls, and expanded stages.
 
         property real animatedStage: 0.0
+        property real closingExpandProgress: 0.0
+        property bool inStage2Transition: false
         property bool edgePulling: false
         property bool isRightEdgePull: false
         property bool animatingForward: true
@@ -76,12 +80,12 @@ Scope {
             }
             peekAnim.stop();
             peekAnim.duration = show
-                ? Animations.expressiveDefaultSpatialDuration
-                : Animations.expressiveFastEffectsDuration;
-            peekAnim.easing.type = show ? Easing.BezierSpline : Easing.OutCubic;
-            if (show) {
-                peekAnim.easing.bezierCurve = Animations.expressiveDefaultSpatialCurve;
-            }
+                ? Animations.standardFastSpatialDuration
+                : Animations.standardDefaultEffectsDuration;
+            peekAnim.easing.type = Easing.BezierSpline;
+            peekAnim.easing.bezierCurve = show
+                ? Animations.standardFastSpatialCurve
+                : Animations.standardDefaultEffectsCurve;
             peekAnim.from = Math.max(0.0, Math.min(1.0, barWindow.fullscreenPeekProgress));
             peekAnim.to = show ? 1.0 : 0.0;
             peekAnim.restart();
@@ -110,6 +114,14 @@ Scope {
         readonly property bool directNotifMode: isRightEdgePull || Properties.commandCenterDirectNotifications
         readonly property real targetStage: !isOpen ? 0.0 : ((isExpanded && !directNotifMode) ? 2.0 : 1.0)
 
+        onTargetStageChanged: {
+            if (targetStage > 1.0) inStage2Transition = true;
+        }
+        onAnimatedStageChanged: {
+            if (animatedStage > 1.05) inStage2Transition = true;
+            else if (targetStage <= 1.0 && animatedStage <= 1.001) inStage2Transition = false;
+        }
+
         NumberAnimation {
             id: stageAnim
             target: barWindow
@@ -117,6 +129,7 @@ Scope {
             easing.type: Easing.BezierSpline
             onFinished: {
                 if (!barWindow.isOpen && barWindow.animatedStage <= 0.001) {
+                    barWindow.closingExpandProgress = 0.0;
                     Properties.commandCenterDirectNotifications = false;
                     if (barWindow.isFullscreen && barWindow.fullscreenPeekProgress > 0.001) {
                         barWindow.setFullscreenPeek(false);
@@ -138,14 +151,23 @@ Scope {
             if (stageAnim.running && Math.abs(stageAnim.to - dest) < 0.001) return;
 
             const goingForward = dest > barWindow.animatedStage;
+            const isStage2Morph = barWindow.inStage2Transition && dest >= 1.0 && barWindow.animatedStage >= 0.95;
             barWindow.animatingForward = goingForward;
             stageAnim.stop();
-            stageAnim.duration = goingForward
-            ? Animations.expressiveDefaultSpatialDuration
-            : Animations.expressiveSlowEffectsDuration;
-            stageAnim.easing.bezierCurve = goingForward
-            ? Animations.expressiveDefaultSpatialCurve
-            : Animations.expressiveSlowEffectsCurve;
+
+            if (isStage2Morph) {
+                stageAnim.duration = Animations.expressiveDefaultSpatialDuration;
+                stageAnim.easing.type = Easing.BezierSpline;
+                stageAnim.easing.bezierCurve = Animations.expressiveDefaultSpatialCurve;
+            } else if (goingForward) {
+                stageAnim.duration = Animations.standardFastSpatialDuration;
+                stageAnim.easing.type = Easing.BezierSpline;
+                stageAnim.easing.bezierCurve = Animations.standardFastSpatialCurve;
+            } else {
+                stageAnim.duration = Animations.standardSlowEffectsDuration;
+                stageAnim.easing.type = Easing.BezierSpline;
+                stageAnim.easing.bezierCurve = Animations.standardSlowEffectsCurve;
+            }
             stageAnim.from = barWindow.animatedStage;
             stageAnim.to = dest;
             stageAnim.restart();
@@ -168,6 +190,7 @@ Scope {
             }
             function onCommandCenterOpenChanged() {
                 if (!Properties.commandCenterOpen) {
+                    barWindow.closingExpandProgress = barWindow.expandProgress;
                     Properties.commandCenterExpanded = false;
                 }
                 barWindow.syncStageAnimation();
@@ -211,13 +234,19 @@ Scope {
 
         // Clamp Stage 1 overshoot while expanding, but not while collapsing.
 
-        readonly property real stageProgress: (!isExpanded && !isDragging && barWindow.animatingForward)
-            ? Math.max(0.0, Math.min(1.0, animatedStage))
-            : Math.max(0.0, Math.min(2.0, animatedStage))
+        readonly property real stageProgress: (inStage2Transition || isDragging)
+            ? Math.max(0.0, Math.min(2.0, animatedStage))
+            : Math.max(0.0, Math.min(1.0, animatedStage))
         readonly property real shadeProgress: Math.min(1.0, stageProgress)
+        readonly property real rawExpand: Math.max(0.0, Math.min(1.0, stageProgress - 1.0))
+        readonly property real smoothExpand: rawExpand * rawExpand * (3.0 - 2.0 * rawExpand)
         readonly property real expandProgress: directNotifMode
             ? 1.0
-            : (edgePulling ? 0.0 : Math.max(0.0, stageProgress - 1.0))
+            : (edgePulling
+                ? 0.0
+                : ((!isOpen && !isDragging)
+                    ? closingExpandProgress
+                    : smoothExpand))
         readonly property bool shadeActive: shadeProgress > 0.001
 
         readonly property color surfaceFillColor: Properties.brightnessAdjusting
@@ -236,7 +265,7 @@ Scope {
         }
 
         implicitHeight: screen ? screen.height : 1080
-        exclusiveZone: (isFullscreen || isSpecialOpen) ? 0 : Properties.barHeight
+        exclusiveZone: isFullscreen ? 0 : Properties.barHeight
         color: "transparent"
 
         WlrLayershell.namespace: "quickshell:bar"
@@ -292,7 +321,8 @@ Scope {
             height: Properties.barHeight
             color: barWindow.surfaceFillColor
             clip: true
-            visible: !barWindow.isFullscreen && !barWindow.isSpecialOpen
+            visible: !barWindow.isFullscreen
+
 
             Behavior on color {
                 enabled: !Properties.brightnessAdjusting
@@ -508,9 +538,6 @@ Scope {
                 } else {
                     Properties.commandCenterExpanded = false;
                     Properties.commandCenterOpen = shouldOpen;
-                    if (!shouldOpen) {
-                        Properties.commandCenterDirectNotifications = false;
-                    }
                 }
                 Properties.commandCenterDragging = false;
                 Properties.commandCenterDragProgress = 0.0;
@@ -523,7 +550,6 @@ Scope {
                 barWindow.edgePulling = false;
                 Properties.commandCenterDragging = false;
                 Properties.commandCenterDragProgress = 0.0;
-                Properties.commandCenterDirectNotifications = false;
                 if (barWindow.isFullscreen && barWindow.fullscreenPeekProgress > 0.001) {
                     barWindow.setFullscreenPeek(false);
                 }
@@ -737,8 +763,6 @@ Scope {
                 } else {
                     Properties.commandCenterExpanded = false;
                     Properties.commandCenterOpen = shouldOpen;
-                    if (!shouldOpen)
-                        Properties.commandCenterDirectNotifications = false;
                 }
                 Properties.commandCenterDragging = false;
                 Properties.commandCenterDragProgress = 0.0;
@@ -754,7 +778,6 @@ Scope {
                 barWindow.edgePulling = false;
                 Properties.commandCenterDragging = false;
                 Properties.commandCenterDragProgress = 0.0;
-                Properties.commandCenterDirectNotifications = false;
             }
         }
     }

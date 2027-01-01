@@ -10,13 +10,48 @@ import "../../config"
 import "../../components"
 import "../../M3"
 import "../../services"
+import "components"
 Item {
     id: shadeNotifRoot
 
     signal closeRequested()
 
-    onCloseRequested: NotificationService.flushSnoozedFromShade()
-    onVisibleChanged: if (!visible) NotificationService.flushSnoozedFromShade()
+    property var expandedBundleKeys: ({})
+    property var seenNotifIds: ({})
+
+    function markNotifSeen(id) {
+        if (id === undefined || id === null) return false;
+        const k = String(id);
+        if (seenNotifIds[k]) return true;
+        const next = Object.assign({}, seenNotifIds);
+        next[k] = true;
+        seenNotifIds = next;
+        return false;
+    }
+
+    function isBundleExpanded(key) {
+        return Boolean(key && expandedBundleKeys[key]);
+    }
+
+    function setBundleExpanded(key, expanded) {
+        if (!key) return;
+        const next = Object.assign({}, expandedBundleKeys);
+        if (expanded) next[key] = true;
+        else delete next[key];
+        expandedBundleKeys = next;
+    }
+
+    onCloseRequested: {
+        expandedBundleKeys = ({});
+        NotificationService.flushSnoozedFromShade();
+    }
+    onVisibleChanged: {
+        if (visible) NotificationService.refreshClock();
+        else {
+            expandedBundleKeys = ({});
+            NotificationService.flushSnoozedFromShade();
+        }
+    }
 
     readonly property var items: NotificationService.shadeNotifications
     readonly property bool isEmpty: items.length === 0
@@ -27,11 +62,52 @@ Item {
     function isInteractiveNotif(item) {
         if (!item) return false;
         if (item.hasInlineReply) return true;
-        return Array.isArray(item.actions) && item.actions.length > 0;
+        return Boolean(item.actions && item.actions.length > 0);
     }
 
-    readonly property var priorityItems: items.filter(n => shadeNotifRoot.isInteractiveNotif(n))
-    readonly property var regularItems: items.filter(n => !shadeNotifRoot.isInteractiveNotif(n))
+    readonly property var alertItems: items.filter(n => n && !n.isSilent)
+    readonly property var silentItems: items.filter(n => n && n.isSilent)
+
+    function groupNotificationsByApp(list) {
+        const map = ({});
+        const bundles = [];
+        for (let i = 0; i < list.length; ++i) {
+            const n = list[i];
+            if (!n) continue;
+            const key = normalizeBundleKey(n);
+            if (!map[key]) {
+                map[key] = {
+                    key: key,
+                    appName: n.appName || "App",
+                    leadItem: n,
+                    items: [n]
+                };
+                bundles.push(map[key]);
+            } else {
+                map[key].items.push(n);
+            }
+        }
+        for (let i = 0; i < bundles.length; ++i) {
+            bundles[i].count = bundles[i].items.length;
+        }
+        return bundles;
+    }
+
+    function normalizeBundleKey(n) {
+        const app = String(n.appName || "").trim().toLowerCase();
+        if (app !== "" && app !== "app" && app !== "notify-send") return app;
+        const entry = String(n.desktopEntry || "").replace(/\.desktop$/i, "").trim().toLowerCase();
+        if (entry !== "") {
+            const parts = entry.split(".");
+            return parts[parts.length - 1];
+        }
+        return "app";
+    }
+
+    readonly property var allAlertBundles: groupNotificationsByApp(alertItems)
+    readonly property var priorityBundles: allAlertBundles.filter(bundle => bundle.items.some(n => isInteractiveNotif(n)))
+    readonly property var regularBundles: allAlertBundles.filter(bundle => !bundle.items.some(n => isInteractiveNotif(n)))
+    readonly property var silentBundles: groupNotificationsByApp(silentItems)
 
     function extractMediaPath(text, includeVideo) {
         if (!text) return "";
@@ -102,16 +178,17 @@ Item {
 
                 Item {
                     id: shadeItemWrapper
-                    required property var modelData
-                    required property int index
+                    property var modelData: ({})
+                    property int index: 0
+                    property var groupColOverride: null
 
                     // Parent is either the priority or regular group.
 
-                    readonly property var groupCol: parent
+                    readonly property var groupCol: groupColOverride || parent
                     readonly property int rowIndex: index
-                    readonly property int count: groupCol ? groupCol.groupCount : 1
-                    readonly property bool isSnoozed: Boolean(modelData.snoozed)
-                    readonly property int snoozeDurationMs: modelData.snoozeDurationMs || (60 * 60 * 1000)
+                    readonly property int count: (groupCol && groupCol.groupCount !== undefined) ? groupCol.groupCount : 1
+                    readonly property bool isSnoozed: Boolean(modelData && modelData.snoozed)
+                    readonly property int snoozeDurationMs: (modelData && modelData.snoozeDurationMs) || (60 * 60 * 1000)
                     readonly property var snoozeOptions: [
                         { label: "15 minutes", ms: 15 * 60 * 1000 },
                         { label: "30 minutes", ms: 30 * 60 * 1000 },
@@ -136,8 +213,28 @@ Item {
                     property real expandAnim: expanded ? 1.0 : 0.0
                     property bool isDragging: false
                     property bool isDetached: false
+                    property bool dismissing: false
+                    property int dismissingId: -1
+                    property real dismissSlideX: 0
+                    property real dismissHeightScale: 1.0
+                    property real enterProgress: 1.0
                     property real rawDragX: 0
                     property real selfDragX: 0
+                    visible: !(dismissing && dismissHeightScale <= 0.001)
+
+                    onModelDataChanged: {
+                        if (!modelData || modelData.id !== dismissingId) {
+                            if (dismissOutAnim.running) dismissOutAnim.stop();
+                            dismissing = false;
+                            dismissingId = -1;
+                            dismissSlideX = 0;
+                            dismissHeightScale = 1.0;
+                            isDragging = false;
+                            isDetached = false;
+                            rawDragX = 0;
+                            selfDragX = 0;
+                        }
+                    }
                     readonly property real detentThreshold: width * 0.20
                     readonly property real swipeThreshold: width * 0.36
                     readonly property real preDetentProgress: isDragging
@@ -209,7 +306,7 @@ Item {
                     }
 
                     readonly property real topEdgeMorph: {
-                        if (rowIndex === 0) return 1.0;
+                        if (rowIndex === 0 && !cardRect.isInsideBundle) return 1.0;
                         if (groupCol && groupCol.activeDragIndex === rowIndex - 1) {
                             return Math.max(selfCornerMorph, neighborCornerMorph);
                         }
@@ -224,10 +321,55 @@ Item {
                         return selfCornerMorph;
                     }
 
+                    NumberAnimation {
+                        id: enterAnim
+                        target: shadeItemWrapper
+                        property: "enterProgress"
+                        from: 0.0
+                        to: 1.0
+                        duration: Animations.expressiveDefaultSpatialDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Animations.expressiveDefaultSpatialCurve
+                    }
+
+                    SequentialAnimation {
+                        id: dismissOutAnim
+                        ParallelAnimation {
+                            NumberAnimation {
+                                target: shadeItemWrapper
+                                property: "dismissSlideX"
+                                duration: Animations.expressiveFastEffectsDuration
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Animations.expressiveFastEffectsCurve
+                            }
+                            NumberAnimation {
+                                target: shadeItemWrapper
+                                property: "dismissHeightScale"
+                                to: 0.0
+                                duration: Animations.expressiveDefaultSpatialDuration
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Animations.expressiveDefaultSpatialCurve
+                            }
+                        }
+                        ScriptAction {
+                            script: {
+                                if (shadeItemWrapper.isSnoozed) {
+                                    NotificationService.flushSnoozedFromShade();
+                                } else if (shadeItemWrapper.dismissingId !== -1) {
+                                    NotificationService.dismissFromShade(shadeItemWrapper.dismissingId);
+                                }
+                            }
+                        }
+                    }
+
                     Component.onCompleted: {
                         if (groupCol && groupCol.defaultExpanded && !isSnoozed) {
                             expanded = true;
                             expandAnim = 1.0;
+                        }
+                        if (modelData && modelData.id !== undefined && !shadeNotifRoot.markNotifSeen(modelData.id)) {
+                            enterProgress = 0.0;
+                            enterAnim.restart();
                         }
                     }
 
@@ -276,9 +418,12 @@ Item {
                             groupCol.activeDragDetached = false;
                         }
 
-                        if (wasDragging && wasDetached && triggerDismiss && Math.abs(finalX) >= swipeThreshold) {
-                            if (isSnoozed) NotificationService.flushSnoozedFromShade();
-                            else NotificationService.dismissFromShade(modelData.id);
+                        if (wasDragging && wasDetached && triggerDismiss && Math.abs(finalX) >= swipeThreshold && !dismissing) {
+                            dismissing = true;
+                            dismissingId = (modelData && modelData.id !== undefined) ? modelData.id : -1;
+                            dismissSlideX = finalX;
+                            dismissOutAnim.animations[0].animations[0].to = (finalX >= 0 ? width : -width);
+                            dismissOutAnim.restart();
                         }
                     }
 
@@ -308,19 +453,23 @@ Item {
                     readonly property bool hasValidThumbnail: resolvedThumbnail !== "" && thumbProbe.status === Image.Ready
                     readonly property bool hasAppIcon: resolvedAppIcon.length > 0 && shadeAppImg.status === Image.Ready
                     readonly property bool isConversationAvatar: hasValidThumbnail && hasAppIcon && (
-                        modelData.hasInlineReply || /telegram|discord|signal|whatsapp|slack|messages/i.test(modelData.appName || "")
+                        (modelData && modelData.hasInlineReply) || /telegram|discord|signal|whatsapp|slack|messages/i.test((modelData && modelData.appName) || "")
                     )
                     readonly property bool hasLargeAttachment: hasValidThumbnail && !isConversationAvatar
                     readonly property bool showSnoozeBtn: NotificationService.allowSnoozing
 
                     readonly property string relativeTimeLabel: {
                         if (!modelData.timestamp) return "";
-                        const diffMin = Math.max(0, Math.floor((Date.now() - new Date(modelData.timestamp).getTime()) / 60000));
+                        const diffMin = Math.max(0, Math.floor((NotificationService.nowMs - new Date(modelData.timestamp).getTime()) / 60000));
                         if (diffMin < 1) return "now";
                         if (diffMin < 60) return diffMin + "m";
                         const diffHr = Math.floor(diffMin / 60);
                         return diffHr < 24 ? (diffHr + "h") : TimeService.formatClockTime(new Date(modelData.timestamp));
                     }
+
+                    readonly property real contentLeftMargin: cardRect.isInsideBundle
+                        ? Math.round(66 * Properties.displayScale)
+                        : (appBadgeContainer.x + appBadgeContainer.width + Math.round(12 * Properties.displayScale))
 
                     readonly property real snoozedHeight: Math.round(54 * Properties.displayScale)
                     readonly property real snoozeOptionRowHeight: Math.round(44 * Properties.displayScale)
@@ -331,18 +480,23 @@ Item {
                         expandedBodyCol.implicitHeight + Math.round(28 * Properties.displayScale)
                     )
 
-                    height: isSnoozed
+                    readonly property real baseItemHeight: isSnoozed
                     ? (snoozedHeight + (snoozedExpandedHeight - snoozedHeight) * snoozePickerAnim)
                     : (collapsedHeight + (expandedHeight - collapsedHeight) * expandAnim)
-                    width: groupCol ? groupCol.width : shadeNotifRoot.width
+                    readonly property real rawAnimatedHeight: baseItemHeight * enterProgress * dismissHeightScale
+                    height: dismissing
+                        ? Math.max(0, rawAnimatedHeight - shadeNotifRoot.groupRowSpacing * (1.0 - dismissHeightScale))
+                        : rawAnimatedHeight
+                    width: (groupCol && groupCol.width > 0) ? groupCol.width : shadeNotifRoot.width
 
                     Behavior on height {
-                        enabled: shadeItemWrapper.isSnoozed && !shadeItemWrapper.snoozePickerOpen && shadeItemWrapper.snoozePickerAnim === 0
+                        enabled: !shadeItemWrapper.dismissing && (shadeItemWrapper.enterProgress < 1.0
+                            || (shadeItemWrapper.isSnoozed && !shadeItemWrapper.snoozePickerOpen && shadeItemWrapper.snoozePickerAnim === 0))
 
                         NumberAnimation {
                             duration: Animations.expressiveFastSpatialDuration
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Animations.expressiveFastSpatialCurve
+                            easing.bezierCurve: Animations.standardFastSpatialCurve
                         }
                     }
 
@@ -358,24 +512,26 @@ Item {
                     Rectangle {
                         id: cardRect
                         anchors.fill: parent
-                        topLeftRadius: shadeNotifRoot.cardInnerRadius
-                            + (shadeNotifRoot.cardOuterRadius - shadeNotifRoot.cardInnerRadius) * shadeItemWrapper.topEdgeMorph
+                        topLeftRadius: Properties.popupItemInnerRadius
+                            + (Properties.popupItemOuterRadius - Properties.popupItemInnerRadius) * shadeItemWrapper.topEdgeMorph
                         topRightRadius: topLeftRadius
-                        bottomLeftRadius: shadeNotifRoot.cardInnerRadius
-                            + (shadeNotifRoot.cardOuterRadius - shadeNotifRoot.cardInnerRadius) * shadeItemWrapper.bottomEdgeMorph
+                        bottomLeftRadius: Properties.popupItemInnerRadius
+                            + (Properties.popupItemOuterRadius - Properties.popupItemInnerRadius) * shadeItemWrapper.bottomEdgeMorph
                         bottomRightRadius: bottomLeftRadius
                         clip: true
+                        readonly property bool isInsideBundle: Boolean(shadeItemWrapper.groupCol && shadeItemWrapper.groupCol.isBundleSubItem)
                         readonly property color baseCardColor: Qt.alpha(Colors.surfaceContainerHigh, Properties.transparency)
                         color: {
                             return (cardMouse.containsMouse && !shadeItemWrapper.isSnoozed)
                                 ? Qt.tint(baseCardColor, Qt.alpha(Colors.surfaceOn, 0.06))
                                 : baseCardColor;
                         }
-                        opacity: Math.max(0.2, 1.0 - Math.abs(selfDragX) / Math.max(1, width * 0.85))
-                        scale: (cardMouse.pressed && !isDragging && !shadeItemWrapper.isSnoozed) ? 0.985 : 1.0
+                        readonly property real totalTranslateX: shadeItemWrapper.dismissing ? shadeItemWrapper.dismissSlideX : (shadeItemWrapper.selfDragX + shadeItemWrapper.animatedNeighborX)
+                        opacity: Math.max(0.0, 1.0 - Math.abs(totalTranslateX) / Math.max(1, width * 0.85)) * shadeItemWrapper.dismissHeightScale * shadeItemWrapper.enterProgress
+                        scale: (0.94 + 0.06 * shadeItemWrapper.enterProgress) * ((cardMouse.pressed && !isDragging && !shadeItemWrapper.isSnoozed) ? 0.985 : 1.0)
                         z: shadeItemWrapper.isDragging || Math.abs(selfDragX) > 0 ? 10 : 1
                         transform: Translate {
-                            x: selfDragX + animatedNeighborX
+                            x: cardRect.totalTranslateX
                         }
 
                         Behavior on topLeftRadius {
@@ -471,7 +627,7 @@ Item {
                                 shadeItemWrapper.finishDrag(true);
                                 if (wasDragging || shadeItemWrapper.isSnoozed) return;
                                 const md = shadeItemWrapper.modelData;
-                                const acts = Array.isArray(md.actions) ? md.actions : new Array();
+                                const acts = (md.actions && md.actions.length !== undefined) ? md.actions : new Array();
                                 const firstAct = acts.length > 0 ? acts[0] : null;
                                 const targetAct = (md.defaultAction && typeof md.defaultAction.invoke === "function")
                                 ? md.defaultAction
@@ -631,7 +787,7 @@ Item {
 
                         Item {
                             id: appBadgeContainer
-                            visible: !shadeItemWrapper.isSnoozed
+                            visible: !shadeItemWrapper.isSnoozed && !cardRect.isInsideBundle
                             x: Math.round(14 * Properties.displayScale)
                             y: x
                             width: Math.round(40 * Properties.displayScale)
@@ -765,63 +921,80 @@ Item {
 
                         ClippingRectangle {
                             id: collapsedThumb
-                            visible: !shadeItemWrapper.isSnoozed && shadeItemWrapper.hasLargeAttachment
+                            visible: !shadeItemWrapper.isSnoozed && shadeItemWrapper.hasLargeAttachment && collapsedThumbImg.status === Image.Ready
                             anchors.right: expandBtn.left
                             anchors.rightMargin: Math.round(10 * Properties.displayScale)
                             y: Math.round(14 * Properties.displayScale)
                             width: Math.round(40 * Properties.displayScale)
                             height: width
                             radius: width / 2
-                            color: "transparent"
+                            color: Colors.surfaceContainerHighest
 
                             Image {
+                                id: collapsedThumbImg
                                 anchors.fill: parent
-                                source: collapsedThumb.visible ? shadeItemWrapper.resolvedThumbnail : ""
+                                source: (!shadeItemWrapper.isSnoozed && shadeItemWrapper.hasLargeAttachment) ? shadeItemWrapper.resolvedThumbnail : ""
                                 sourceSize: Qt.size(80, 80)
                                 fillMode: Image.PreserveAspectCrop
                                 smooth: true
-                                mipmap: true
-                                asynchronous: true
+                                asynchronous: false
                             }
                         }
-                        // STATE A: Collapsed Single-Line Row
+                        // STATE A: Collapsed Notification Row
 
                         Item {
-                            anchors.left: appBadgeContainer.right
-                            anchors.leftMargin: Math.round(12 * Properties.displayScale)
+                            anchors.left: parent.left
+                            anchors.leftMargin: shadeItemWrapper.contentLeftMargin
                             anchors.right: collapsedThumb.visible ? collapsedThumb.left : expandBtn.left
                             anchors.rightMargin: Math.round(10 * Properties.displayScale)
                             y: Math.round(14 * Properties.displayScale)
-                            height: Math.round(40 * Properties.displayScale)
+                            height: cardRect.isInsideBundle
+                                ? Math.round(50 * Properties.displayScale)
+                                : Math.round(40 * Properties.displayScale)
                             opacity: Math.max(0.0, 1.0 - shadeItemWrapper.expandAnim * 2.2)
                             visible: !shadeItemWrapper.isSnoozed && opacity > 0.01
 
-                            Row {
+                            Column {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
-                                spacing: 6
+                                spacing: 2
 
-                                Text {
-                                    id: collapsedTitleText
-                                    width: Math.min(implicitWidth, Math.max(40, parent.width - collapsedTimeText.implicitWidth - 8))
-                                    text: (shadeItemWrapper.modelData.summary || "").length > 0
-                                    ? shadeItemWrapper.modelData.summary
-                                    : (shadeItemWrapper.modelData.appName || "App")
-                                    font.family: googleSansFlex.name
-                                    font.pixelSize: Properties.fontBodyMedium
-                                    font.weight: Font.DemiBold
-                                    color: Colors.surfaceOn
-                                    elide: Text.ElideRight
+                                Row {
+                                    width: parent.width
+                                    spacing: 6
+
+                                    Text {
+                                        id: collapsedTitleText
+                                        width: Math.min(implicitWidth, Math.max(40, parent.width - collapsedTimeText.implicitWidth - 8))
+                                        text: (shadeItemWrapper.modelData.summary || "").length > 0
+                                            ? shadeItemWrapper.modelData.summary
+                                            : (shadeItemWrapper.modelData.appName || "App")
+                                        font.family: googleSansFlex.name
+                                        font.pixelSize: Properties.fontBodyMedium
+                                        font.weight: Font.DemiBold
+                                        color: Colors.surfaceOn
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        id: collapsedTimeText
+                                        visible: shadeItemWrapper.relativeTimeLabel.length > 0
+                                        text: "• " + shadeItemWrapper.relativeTimeLabel
+                                        font.family: googleSansFlex.name
+                                        font.pixelSize: Properties.fontLabelMedium
+                                        color: Colors.surfaceVariantOn
+                                        anchors.verticalCenter: collapsedTitleText.verticalCenter
+                                    }
                                 }
 
                                 Text {
-                                    id: collapsedTimeText
-                                    visible: shadeItemWrapper.relativeTimeLabel.length > 0
-                                    text: "• " + shadeItemWrapper.relativeTimeLabel
+                                    visible: cardRect.isInsideBundle && (shadeItemWrapper.modelData.body || "").length > 0
+                                    width: parent.width
+                                    text: (shadeItemWrapper.modelData.body || "").replace(/\s+/g, " ")
                                     font.family: googleSansFlex.name
-                                    font.pixelSize: Properties.fontLabelMedium
+                                    font.pixelSize: Properties.fontBodySmall
                                     color: Colors.surfaceVariantOn
-                                    anchors.verticalCenter: collapsedTitleText.verticalCenter
+                                    elide: Text.ElideRight
                                 }
                             }
                         }
@@ -829,8 +1002,8 @@ Item {
 
                         Column {
                             id: expandedBodyCol
-                            anchors.left: appBadgeContainer.right
-                            anchors.leftMargin: Math.round(12 * Properties.displayScale)
+                            anchors.left: parent.left
+                            anchors.leftMargin: shadeItemWrapper.contentLeftMargin
                             anchors.right: expandBtn.left
                             anchors.rightMargin: Math.round(10 * Properties.displayScale)
                             y: Math.round(14 * Properties.displayScale)
@@ -895,7 +1068,6 @@ Item {
                                         sourceSize: Qt.size(Math.max(320, Math.round(widePreviewBox.width * 2)), Math.max(160, Math.round(widePreviewBox.height * 2)))
                                         fillMode: Image.PreserveAspectCrop
                                         smooth: true
-                                        mipmap: true
                                         asynchronous: true
                                     }
                                 }
@@ -907,23 +1079,23 @@ Item {
                                 height: Math.round(24 * Properties.displayScale)
                                 visible: shadeItemWrapper.showSnoozeBtn
                                 && !shadeItemWrapper.replying
-                                && !(shadeItemWrapper.modelData.actions && shadeItemWrapper.modelData.actions.length > 0)
-                                && !shadeItemWrapper.modelData.hasInlineReply
+                                && !((shadeItemWrapper.modelData && shadeItemWrapper.modelData.actions) && shadeItemWrapper.modelData.actions.length > 0)
+                                && !(shadeItemWrapper.modelData && shadeItemWrapper.modelData.hasInlineReply)
                             }
                             // Inline Action Text Buttons
 
                             Flow {
                                 width: parent.width
                                 visible: !shadeItemWrapper.replying && (
-                                    (shadeItemWrapper.modelData.actions && shadeItemWrapper.modelData.actions.length > 0)
-                                    || shadeItemWrapper.modelData.hasInlineReply
+                                    ((shadeItemWrapper.modelData && shadeItemWrapper.modelData.actions) && shadeItemWrapper.modelData.actions.length > 0)
+                                    || (shadeItemWrapper.modelData && shadeItemWrapper.modelData.hasInlineReply)
                                 )
                                 spacing: Math.round(20 * Properties.displayScale)
                                 topPadding: Math.round(8 * Properties.displayScale)
                                 z: 3
 
                                 Item {
-                                    visible: shadeItemWrapper.modelData.hasInlineReply
+                                    visible: shadeItemWrapper.modelData && shadeItemWrapper.modelData.hasInlineReply
                                     width: visible ? replyLbl.implicitWidth + 4 : 0
                                     height: visible ? Math.round(26 * Properties.displayScale) : 0
 
@@ -950,11 +1122,11 @@ Item {
                                 }
 
                                 Repeater {
-                                    model: shadeItemWrapper.modelData.actions || new Array()
+                                    model: (shadeItemWrapper.modelData && shadeItemWrapper.modelData.actions) ? shadeItemWrapper.modelData.actions : []
 
                                     Item {
                                         required property var modelData
-                                        visible: modelData && !((modelData.text || "").toLowerCase() === "reply" && shadeItemWrapper.modelData.hasInlineReply)
+                                        visible: modelData && !((modelData.text || "").toLowerCase() === "reply" && shadeItemWrapper.modelData && shadeItemWrapper.modelData.hasInlineReply)
                                         width: visible ? actionLbl.implicitWidth + 4 : 0
                                         height: visible ? Math.round(26 * Properties.displayScale) : 0
 
@@ -995,7 +1167,7 @@ Item {
                                 M3TextField {
                                     id: inlineReplyField
                                     Layout.fillWidth: true
-                                    placeholderText: shadeItemWrapper.modelData.inlineReplyPlaceholder || "Reply..."
+                                    placeholderText: (shadeItemWrapper.modelData && shadeItemWrapper.modelData.inlineReplyPlaceholder) || "Reply..."
                                     Keys.onEscapePressed: shadeItemWrapper.replying = false
                                     onAccepted: sendBtn.clicked()
                                 }
@@ -1065,6 +1237,88 @@ Item {
                     }
                 }
             }
+
+            Component {
+                id: notifBundleDelegate
+
+                Item {
+                    id: bundleSlot
+                    required property var modelData
+                    required property int index
+
+                    readonly property var groupCol: parent
+                    readonly property bool isMulti: !!(modelData && modelData.items && modelData.items.length > 1)
+
+                    width: (groupCol && groupCol.width > 0) ? groupCol.width : shadeNotifRoot.width
+                    implicitHeight: isMulti
+                        ? multiCard.height
+                        : (singleLoader.item ? singleLoader.item.height : 0)
+                    height: implicitHeight
+
+                    Behavior on height {
+                        enabled: singleLoader.opacity > 0.01 && multiCard.opacity > 0.01
+                        NumberAnimation {
+                            duration: Animations.standardFastSpatialDuration
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Animations.standardFastSpatialCurve
+                        }
+                    }
+
+                    Loader {
+                        id: singleLoader
+                        active: !bundleSlot.isMulti
+                        visible: opacity > 0.01
+                        opacity: !bundleSlot.isMulti ? 1.0 : 0.0
+                        width: parent.width
+                        sourceComponent: notifCardDelegate
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Animations.standardDefaultEffectsDuration
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Animations.standardDefaultEffectsCurve
+                            }
+                        }
+                        Binding {
+                            target: singleLoader.item
+                            property: "modelData"
+                            value: bundleSlot.modelData ? bundleSlot.modelData.leadItem : ({})
+                            when: singleLoader.item !== null
+                        }
+                        Binding {
+                            target: singleLoader.item
+                            property: "index"
+                            value: bundleSlot.index
+                            when: singleLoader.item !== null
+                        }
+                        Binding {
+                            target: singleLoader.item
+                            property: "groupColOverride"
+                            value: bundleSlot.groupCol
+                            when: singleLoader.item !== null
+                        }
+                    }
+
+                    NotificationBundleCard {
+                        id: multiCard
+                        visible: opacity > 0.01
+                        opacity: bundleSlot.isMulti ? 1.0 : 0.0
+                        width: parent.width
+                        bundleData: bundleSlot.modelData || ({ items: [] })
+                        rowIndex: bundleSlot.index
+                        groupCount: (bundleSlot.groupCol && bundleSlot.groupCol.groupCount !== undefined) ? bundleSlot.groupCol.groupCount : 1
+                        groupCol: bundleSlot.groupCol
+                        itemDelegate: notifCardDelegate
+                        shadeRoot: shadeNotifRoot
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Animations.standardDefaultEffectsDuration
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Animations.standardDefaultEffectsCurve
+                            }
+                        }
+                    }
+                }
+            }
             // Notification shade with two groups and a fixed bottom bar.
 
             Item {
@@ -1095,7 +1349,7 @@ Item {
                         Column {
                             id: priorityGroup
                             readonly property bool defaultExpanded: true
-                            readonly property int groupCount: shadeNotifRoot.priorityItems.length
+                            readonly property int groupCount: shadeNotifRoot.priorityBundles.length
                             property int activeDragIndex: -1
                             property real activeDragOffset: 0
                             property real activePreDetentProgress: 0.0
@@ -1105,8 +1359,11 @@ Item {
                             spacing: shadeNotifRoot.groupRowSpacing
 
                             Repeater {
-                                model: shadeNotifRoot.priorityItems
-                                delegate: notifCardDelegate
+                                model: ScriptModel {
+                                    values: shadeNotifRoot.priorityBundles
+                                    objectProp: "key"
+                                }
+                                delegate: notifBundleDelegate
                             }
                         }
                         // Bottom group: standard notifications.
@@ -1114,7 +1371,7 @@ Item {
                         Column {
                             id: regularGroup
                             readonly property bool defaultExpanded: false
-                            readonly property int groupCount: shadeNotifRoot.regularItems.length
+                            readonly property int groupCount: shadeNotifRoot.regularBundles.length
                             property int activeDragIndex: -1
                             property real activeDragOffset: 0
                             property real activePreDetentProgress: 0.0
@@ -1124,8 +1381,92 @@ Item {
                             spacing: shadeNotifRoot.groupRowSpacing
 
                             Repeater {
-                                model: shadeNotifRoot.regularItems
-                                delegate: notifCardDelegate
+                                model: ScriptModel {
+                                    values: shadeNotifRoot.regularBundles
+                                    objectProp: "key"
+                                }
+                                delegate: notifBundleDelegate
+                            }
+                        }
+
+                        // Bottom group: silent notifications (Android-style "Silent" header + "×" clear button)
+                        Column {
+                            id: silentSection
+                            visible: shadeNotifRoot.silentItems.length > 0
+                            width: parent.width
+                            spacing: Math.round(8 * Properties.displayScale)
+
+                            Item {
+                                width: parent.width
+                                height: Math.round(28 * Properties.displayScale)
+
+                                Text {
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: Math.round(6 * Properties.displayScale)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "Silent"
+                                    font.family: googleSansFlex.name
+                                    font.pixelSize: Properties.fontLabelLarge
+                                    font.weight: Font.DemiBold
+                                    color: Colors.surfaceVariantOn
+                                }
+
+                                Rectangle {
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Math.round(2 * Properties.displayScale)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.round(28 * Properties.displayScale)
+                                    height: width
+                                    radius: width / 2
+                                    color: clearSilentMouse.containsMouse ? Qt.alpha(Colors.surfaceOn, 0.10) : "transparent"
+
+                                    Image {
+                                        id: clearSilentSvg
+                                        anchors.centerIn: parent
+                                        width: Math.round(16 * Properties.displayScale)
+                                        height: width
+                                        visible: false
+                                        sourceSize: Qt.size(32, 32)
+                                        source: Qt.resolvedUrl(Quickshell.shellDir + "/icons/" + ("close_24dp.svg"))
+                                    }
+
+                                    MultiEffect {
+                                        anchors.fill: clearSilentSvg
+                                        source: clearSilentSvg
+                                        visible: clearSilentSvg.status === Image.Ready
+                                        autoPaddingEnabled: false
+                                        colorization: 1.0
+                                        colorizationColor: Colors.surfaceVariantOn
+                                    }
+
+                                    MouseArea {
+                                        id: clearSilentMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: NotificationService.clearSilentShade()
+                                    }
+                                }
+                            }
+
+                            Column {
+                                id: silentGroup
+                                readonly property bool defaultExpanded: false
+                                readonly property int groupCount: shadeNotifRoot.silentBundles.length
+                                property int activeDragIndex: -1
+                                property real activeDragOffset: 0
+                                property real activePreDetentProgress: 0.0
+                                property bool activeDragDetached: false
+                                width: parent.width
+                                spacing: shadeNotifRoot.groupRowSpacing
+
+                                Repeater {
+                                    model: ScriptModel {
+                                        values: shadeNotifRoot.silentBundles
+                                        objectProp: "key"
+                                    }
+                                    delegate: notifBundleDelegate
+                                }
                             }
                         }
                     }
