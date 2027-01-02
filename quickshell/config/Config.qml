@@ -66,6 +66,9 @@ Singleton {
         adapter.enhancedHdr = false;
         adapter.alwaysOnDisplay = true;
         adapter.aodMode = "blackout";
+        adapter.lockScreenClockStyle = "default";
+        adapter.lockScreenClockColor = "";
+        adapter.lockScreenClockSize = "large";
         adapter.screenTimeoutSeconds = 120;
         adapter.darkTheme = true;
         adapter.darkThemeSchedule = "never";
@@ -204,6 +207,9 @@ Singleton {
             property string primaryMonitor: ""
             property bool alwaysOnDisplay: true
             property string aodMode: "blackout"
+            property string lockScreenClockStyle: "default"
+            property string lockScreenClockColor: ""
+            property string lockScreenClockSize: "large"
             property int screenTimeoutSeconds: 120
             property bool darkTheme: true
             property string darkThemeSchedule: "never"

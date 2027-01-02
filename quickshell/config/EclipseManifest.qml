@@ -17,7 +17,7 @@ Singleton {
         "Game Mode stability, detection, and performance optimization fixes",
         "Bundled notifications by app and a dedicated Silent section to reduce clutter",
         "People and pets widget",
-        "Visual improvements"
+        "Visual improvements",
         "Happy New Year!"
     ]
 

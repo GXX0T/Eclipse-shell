@@ -15,6 +15,9 @@ Singleton {
     property bool enhancedHdr: Config.display.enhancedHdr ?? false
     property bool alwaysOnDisplay: Config.display.alwaysOnDisplay ?? true
     property string aodMode: Config.display.aodMode || "blackout"
+    property string lockScreenClockStyle: Config.display.lockScreenClockStyle ?? "default"
+    property string lockScreenClockColor: Config.display.lockScreenClockColor ?? ""
+    property string lockScreenClockSize: Config.display.lockScreenClockSize ?? "large"
     property int screenTimeoutSeconds: Config.display.screenTimeoutSeconds ?? 120
     property bool darkTheme: Config.display.darkTheme ?? true
     property string darkThemeSchedule: Config.display.darkThemeSchedule ?? "never"
@@ -431,6 +434,15 @@ Singleton {
             Config.display.aodMode = aodMode;
             Config.save();
         }
+    }
+    onLockScreenClockStyleChanged: {
+        if (Config.display.lockScreenClockStyle !== lockScreenClockStyle) { Config.display.lockScreenClockStyle = lockScreenClockStyle; Config.save(); }
+    }
+    onLockScreenClockColorChanged: {
+        if (Config.display.lockScreenClockColor !== lockScreenClockColor) { Config.display.lockScreenClockColor = lockScreenClockColor; Config.save(); }
+    }
+    onLockScreenClockSizeChanged: {
+        if (Config.display.lockScreenClockSize !== lockScreenClockSize) { Config.display.lockScreenClockSize = lockScreenClockSize; Config.save(); }
     }
 
     function applyNightLight() {
