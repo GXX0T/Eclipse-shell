@@ -138,6 +138,8 @@ Item {
             if ("previewMode" in item) item.previewMode = false;
             if ("cols" in item) item.cols = Qt.binding(() => root.currentCols);
             if ("rows" in item) item.rows = Qt.binding(() => root.currentRows);
+            if ("instanceId" in item) item.instanceId = root.widgetData.instanceId;
+            if ("widgetService" in item) item.widgetService = WidgetService;
             if ("widgetConfig" in item) {
                 item.widgetConfig = Qt.binding(() => (root.liveWidgetData && root.liveWidgetData.config) ? root.liveWidgetData.config : ({}));
             }

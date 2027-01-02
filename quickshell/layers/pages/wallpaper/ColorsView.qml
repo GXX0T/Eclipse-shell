@@ -195,6 +195,7 @@ Column {
         color: Colors.surfaceContainerLowest
 
         Image {
+            id: colorsPreviewImg
             anchors.fill: parent
             visible: colorsRoot.resolvedPreviewImage !== ""
             source: colorsRoot.resolvedPreviewImage
@@ -203,6 +204,12 @@ Column {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true
+        }
+
+        M3CircularProgressIndicator {
+            anchors.centerIn: parent
+            visible: colorsRoot.resolvedPreviewImage === "" || colorsPreviewImg.status === Image.Loading
+            running: visible
         }
 
         // Top Bar Pill

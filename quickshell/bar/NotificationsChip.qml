@@ -25,6 +25,7 @@ Item {
                     appName: n.appName || "App",
                     appIcon: n.appIcon || "",
                     image: n.image || "",
+                    leadItem: n,
                     count: 1
                 };
                 list.push(seen[key]);
@@ -52,18 +53,10 @@ Item {
     }
 
     function resolveIconUrl(entry) {
-        if (!entry) return Qt.resolvedUrl(Quickshell.shellDir + "/icons/" + ("notifications_fill_24dp.svg"));
-        const cand = (entry.appIcon || "").trim();
-        if (cand !== "") {
-            if (cand.startsWith("file://") || cand.startsWith("image://") || cand.startsWith("/")) {
-                return cand.startsWith("/") ? ("file://" + cand) : cand;
-            }
-            const resolved = Quickshell.iconPath(cand, true);
-            if (resolved !== "") return resolved;
-        }
-        const byName = Quickshell.iconPath((entry.appName || "").toLowerCase(), true);
-        if (byName !== "") return byName;
-        return Qt.resolvedUrl(Quickshell.shellDir + "/icons/" + ("notifications_fill_24dp.svg"));
+        const item = entry ? entry.leadItem : null;
+        const appIcon = NotificationService.resolveAppIconSource(item);
+        if (appIcon !== "") return appIcon;
+        return NotificationService.resolveCategorySvg(item);
     }
 
     // Borderless transparent container (subtle hover pill only)

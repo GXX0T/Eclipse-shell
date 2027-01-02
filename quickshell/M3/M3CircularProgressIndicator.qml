@@ -1,6 +1,7 @@
 // M3/M3CircularProgressIndicator.qml
 import QtQuick
 import QtQuick.Shapes
+import ".."
 import "../config"
 
 Item {

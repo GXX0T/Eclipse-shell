@@ -16,13 +16,15 @@ Singleton {
         "Fullscreen top-edge swipe gesture to peek status info and pull down Command Center",
         "Game Mode stability, detection, and performance optimization fixes",
         "Bundled notifications by app and a dedicated Silent section to reduce clutter",
+        "People and pets widget",
+        "Visual improvements"
         "Happy New Year!"
     ]
 
     readonly property bool isBeta: true
     readonly property string publicBetaNumber: "PB1"
 
-    readonly property string baseBuildDate: "010127.02"
+    readonly property string baseBuildDate: "020127"
     readonly property string buildNumber: baseBuildDate + (isBeta ? "-" + publicBetaNumber : "")
 
     readonly property string shellEngine: "Quickshell"

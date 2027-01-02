@@ -242,6 +242,7 @@ Column {
                         }
 
                         Image {
+                            id: lockPreviewImg
                             anchors.fill: parent
                             visible: pageRoot.resolvedPreviewImage !== ""
                             source: pageRoot.resolvedPreviewImage
@@ -250,6 +251,12 @@ Column {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: true
+                        }
+
+                        M3CircularProgressIndicator {
+                            anchors.centerIn: parent
+                            visible: pageRoot.resolvedPreviewImage === "" || lockPreviewImg.status === Image.Loading
+                            running: visible
                         }
 
                         Rectangle {
@@ -321,6 +328,7 @@ Column {
                         }
 
                         Image {
+                            id: homePreviewImg
                             anchors.fill: parent
                             visible: pageRoot.resolvedPreviewImage !== ""
                             source: pageRoot.resolvedPreviewImage
@@ -329,6 +337,12 @@ Column {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: true
+                        }
+
+                        M3CircularProgressIndicator {
+                            anchors.centerIn: parent
+                            visible: pageRoot.resolvedPreviewImage === "" || homePreviewImg.status === Image.Loading
+                            running: visible
                         }
 
                         Rectangle {
@@ -438,6 +452,7 @@ Column {
                         readonly property bool isCurrent: modelData && WallpaperService.currentWallpaper === modelData.path
 
                         Image {
+                            id: carouselThumbImg
                             anchors.fill: parent
                             source: modelData ? modelData.image : ""
                             sourceSize.width: 320
@@ -445,6 +460,12 @@ Column {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: true
+                        }
+
+                        M3CircularProgressIndicator {
+                            anchors.centerIn: parent
+                            visible: !modelData || modelData.image === "" || carouselThumbImg.status === Image.Loading
+                            running: visible
                         }
 
                         Rectangle {
